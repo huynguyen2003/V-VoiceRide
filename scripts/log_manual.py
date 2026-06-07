@@ -27,6 +27,11 @@ import argparse
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 VN_TZ = timezone(timedelta(hours=7))
 
 
@@ -81,8 +86,8 @@ def main():
     student = git("git config user.email")
     if not student:
         student = os.environ.get("USERNAME", os.environ.get("USER", "unknown"))
-        print(f"[log] ⚠️  git email not set! Using fallback: {student}", file=sys.stderr)
-        print(f"[log] Run: git config user.email \"your@vinuni.edu.vn\"", file=sys.stderr)
+        print(f"[log] git email not set! Using fallback: {student}", file=sys.stderr)
+        print("[log] Run: git config user.email \"your@vinuni.edu.vn\"", file=sys.stderr)
 
     entry = {
         "ts": ts,
@@ -105,8 +110,8 @@ def main():
     with open(log_file, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
-    print(f"\n[log] ✅ Logged: [{tool}] {prompt[:80]}")
-    print(f"[log] 📁 Saved to: {log_file}")
+    print(f"\n[log] Logged: [{tool}] {prompt[:80]}")
+    print(f"[log] Saved to: {log_file}")
 
 
 if __name__ == "__main__":

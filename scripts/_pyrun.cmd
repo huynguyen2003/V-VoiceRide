@@ -1,11 +1,16 @@
 @echo off
 REM Cross-platform Python launcher for AI log hooks (Windows cmd.exe).
-REM Tries py -3 -> python -> python3 in order, runs the given script with all args.
+REM Tries project .venv -> py -3.11 -> python -> python3 in order.
 REM Exits 0 silently if no Python is found - hooks must never block the AI tool.
+
+if exist ".venv\Scripts\python.exe" (
+  ".venv\Scripts\python.exe" %*
+  exit /b %ERRORLEVEL%
+)
 
 where py >nul 2>nul
 if %ERRORLEVEL%==0 (
-  py -3 %*
+  py -3.11 %*
   exit /b %ERRORLEVEL%
 )
 
