@@ -1,0 +1,9 @@
+from pathlib import Path
+
+
+def load_prompt(filename: str) -> str:
+    prompt_path = Path(__file__).resolve().parent / filename
+    return prompt_path.read_text(encoding="utf-8").strip()
+
+
+BOOKING_SLOT_EXTRACTION_SYSTEM_PROMPT = load_prompt("booking_slot_extraction_system.txt")

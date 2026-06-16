@@ -1,0 +1,51 @@
+from dataclasses import dataclass
+
+from schemas import ConversationContext, ConversationSlots, ConversationTurn
+
+FIELD_ORDER = ["pickup", "destination", "vehicle_type"]
+
+
+@dataclass(frozen=True)
+class ExtractedBookingSlots:
+    pickup: str | None = None
+    destination: str | None = None
+    vehicle_type: str | None = None
+    wants_confirmation: bool = False
+
+
+def copy_context(turn: ConversationTurn) -> ConversationContext:
+    if not turn.context:
+        return ConversationContext(session_id=turn.session_id)
+
+    return ConversationContext(
+        session_id=turn.session_id,
+        slots=ConversationSlots(
+            pickup=turn.context.slots.pickup,
+            destination=turn.context.slots.destination,
+            vehicle_type=turn.context.slots.vehicle_type,
+        ),
+        last_assistant_message=turn.context.last_assistant_message,
+        confirmed=turn.context.confirmed,
+    )
+
+
+def update_booking_context(
+    context: ConversationContext,
+    extracted_slots: ExtractedBookingSlots,
+) -> ConversationContext:
+    if extracted_slots.pickup:
+        context.slots.pickup = extracted_slots.pickup
+    if extracted_slots.destination:
+        context.slots.destination = extracted_slots.destination
+    if extracted_slots.vehicle_type:
+        context.slots.vehicle_type = extracted_slots.vehicle_type
+    return context
+
+
+def get_missing_booking_fields(context: ConversationContext) -> list[str]:
+    return [field_name for field_name in FIELD_ORDER if not getattr(context.slots, field_name)]
+
+
+def confirm_booking(context: ConversationContext) -> ConversationContext:
+    context.confirmed = True
+    return context
