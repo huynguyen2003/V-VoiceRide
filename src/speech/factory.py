@@ -7,7 +7,7 @@ from .text_to_speech import OpenAITextToSpeechService, TextToSpeechService
 
 
 def create_speech_to_text_service() -> SpeechToTextService:
-    provider = os.getenv("STT_PROVIDER", "openai").lower()
+    provider = os.getenv("STT_PROVIDER", "zipformer").lower()
     if provider == "mock":
         return MockSpeechToTextService()
     if provider == "openai":

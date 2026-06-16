@@ -10,6 +10,8 @@ class SpeechText:
     language: str = "vi"
     speaker: str | None = None
     is_final: bool = True
+    provider: str | None = None
+    latency_ms: int | None = None
 
 
 @dataclass

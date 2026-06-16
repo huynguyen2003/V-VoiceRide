@@ -6,7 +6,8 @@ Tài liệu này hướng dẫn dev mới setup project, chạy local, test API/
 
 - Python 3.11.x
 - PowerShell trên Windows
-- OpenAI API key nếu muốn chạy provider thật
+- Zipformer model local nếu muốn chạy STT mặc định
+- OpenAI API key nếu muốn chạy OpenAI STT/TTS hoặc dialogue provider thật
 
 Project yêu cầu Python trong khoảng:
 
@@ -40,8 +41,13 @@ OPENAI_API_KEY=sk-...
 Các biến chính:
 
 ```env
-STT_PROVIDER=openai
+STT_PROVIDER=zipformer
 TTS_PROVIDER=openai
+
+STT_ZIPFORMER_MODEL_DIR=eval/stt/models/zipformer-30m
+STT_FFMPEG_PATH=imageio
+STT_MAX_AUDIO_BYTES=10485760
+STT_TIMEOUT_SECONDS=30
 
 OPENAI_STT_MODEL=gpt-4o-mini-transcribe
 OPENAI_TTS_MODEL=gpt-4o-mini-tts
@@ -54,19 +60,91 @@ OPENAI_DIALOGUE_MODEL=gpt-4o-mini
 
 Ý nghĩa:
 
-- `STT_PROVIDER`: chọn provider speech-to-text. Hiện hỗ trợ `openai`, `mock`, và stub `zipformer`.
+- `STT_PROVIDER`: chọn provider speech-to-text. Hiện hỗ trợ `zipformer`, `openai`, và `mock`. Mặc định code là `zipformer`.
 - `TTS_PROVIDER`: chọn provider text-to-speech. Hiện hỗ trợ `openai`, `mock`, và stub `fpt_ai`.
+- `STT_ZIPFORMER_MODEL_DIR`: thư mục model Zipformer local, không commit model vào git.
+- `STT_FFMPEG_PATH`: dùng `imageio` để lấy FFmpeg từ package `imageio-ffmpeg`, hoặc trỏ tới binary FFmpeg thật.
 - `DIALOGUE_PROVIDER`: chọn service xử lý hội thoại. Hiện dùng `agent`.
 - `LLM_PROVIDER`: chọn provider LLM JSON. Hiện hỗ trợ `openai`.
 
-Để test không tốn chi phí OpenAI cho speech:
+Để test không tốn chi phí OpenAI cho speech và không cần model Zipformer:
 
 ```env
 STT_PROVIDER=mock
 TTS_PROVIDER=mock
 ```
 
+Để chuyển STT sang OpenAI thay vì Zipformer:
+
+```env
+STT_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+```
+
 Dialogue hiện dùng LLM provider thật, nên cần `OPENAI_API_KEY` nếu test `/conversation/chat` bằng flow thật.
+
+## Thiết Lập Zipformer Local
+
+Zipformer là STT provider mặc định của project. Dev mới cần chuẩn bị cả Python packages và model files local.
+
+Dependencies được khai báo trong `pyproject.toml`, nên lệnh setup chuẩn là:
+
+```powershell
+python -m pip install -e ".[dev]"
+```
+
+Kiểm tra runtime Zipformer:
+
+```powershell
+python -c "import numpy, sherpa_onnx, imageio_ffmpeg; print('zipformer deps ok')"
+```
+
+Kết quả mong muốn:
+
+```text
+zipformer deps ok
+```
+
+Model Zipformer không được commit vào git. Dev cần tạo thư mục:
+
+```powershell
+New-Item -ItemType Directory -Force eval\stt\models\zipformer-30m
+```
+
+Sau đó đặt đủ các file model vào:
+
+```text
+eval/stt/models/zipformer-30m/
+  config.json
+  encoder-epoch-20-avg-10.int8.onnx
+  decoder-epoch-20-avg-10.int8.onnx
+  joiner-epoch-20-avg-10.int8.onnx
+```
+
+Cấu hình `.env` tối thiểu cho Zipformer:
+
+```env
+STT_PROVIDER=zipformer
+STT_ZIPFORMER_MODEL_DIR=eval/stt/models/zipformer-30m
+STT_FFMPEG_PATH=imageio
+STT_MAX_AUDIO_BYTES=10485760
+STT_TIMEOUT_SECONDS=30
+```
+
+Nếu chưa có model local nhưng vẫn muốn chạy app để test UI/API, dùng mock:
+
+```env
+STT_PROVIDER=mock
+```
+
+Nếu muốn dùng OpenAI STT thay Zipformer:
+
+```env
+STT_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+```
+
+Không commit model, dataset, `.env`, hoặc raw audio/logs lên git.
 
 ## Chạy App Local
 
@@ -87,6 +165,14 @@ Trang local có:
 - Khu chat đặt xe để test logic hội thoại.
 
 Nếu thay `.env`, hãy restart server.
+
+Smoke test Zipformer bằng web:
+
+1. Đảm bảo `.env` đang có `STT_PROVIDER=zipformer`.
+2. Chạy app local.
+3. Mở `http://127.0.0.1:8000`.
+4. Bấm ghi âm, nói tiếng Việt, rồi bấm dừng.
+5. Kết quả mong muốn: transcript xuất hiện và status có dạng `Đã tạo transcript bằng zipformer-30m trong ...ms`.
 
 ## Chạy Test Và Lint
 
@@ -140,7 +226,9 @@ Output là `SpeechText`:
   "text": "Đặt xe từ VinUni đến Bệnh viện Bạch Mai",
   "language": "vi",
   "speaker": "user",
-  "is_final": true
+  "is_final": true,
+  "provider": "zipformer-30m",
+  "latency_ms": 1234
 }
 ```
 
@@ -365,16 +453,16 @@ Dev có thể sửa prompt text trực tiếp mà không cần sửa logic Pytho
 STT và TTS tách provider riêng:
 
 ```text
-STT_PROVIDER=openai
+STT_PROVIDER=zipformer
 TTS_PROVIDER=openai
 ```
 
 Speech-to-text:
 
 - `speech_to_text/base.py`: interface.
+- `speech_to_text/zipformer_stt.py`: local Zipformer STT qua `sherpa-onnx`.
 - `speech_to_text/openai_stt.py`: OpenAI STT.
 - `speech_to_text/mock_stt.py`: mock test.
-- `speech_to_text/zipformer_stt.py`: stub cho Zipformer.
 
 Text-to-speech:
 

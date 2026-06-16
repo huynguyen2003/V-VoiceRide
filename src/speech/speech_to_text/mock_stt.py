@@ -13,4 +13,6 @@ class MockSpeechToTextService(SpeechToTextService):
             text=self._transcript,
             language=speech_audio.language,
             speaker="user",
+            provider="mock",
+            latency_ms=0,
         )

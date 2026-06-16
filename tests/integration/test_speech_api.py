@@ -24,6 +24,8 @@ def test_transcribe_endpoint_with_mock_provider(monkeypatch) -> None:
         "language": "vi",
         "speaker": "user",
         "is_final": True,
+        "provider": "mock",
+        "latency_ms": 0,
     }
 
 

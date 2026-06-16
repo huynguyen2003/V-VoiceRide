@@ -3,7 +3,7 @@ import pytest
 from schemas import SpeechAudio, SpeechText
 from speech import MockSpeechToTextService, MockTextToSpeechService
 from speech import create_speech_to_text_service, create_text_to_speech_service
-from speech.speech_to_text import ZipformerSpeechToTextService
+from speech.speech_to_text import ZipformerSpeechToTextError, ZipformerSpeechToTextService
 from speech.text_to_speech import FPTAITextToSpeechService
 
 
@@ -23,6 +23,8 @@ def test_mock_speech_to_text_returns_speech_text() -> None:
         text="Đặt xe từ VinUni đến Bạch Mai.",
         language="vi",
         speaker="user",
+        provider="mock",
+        latency_ms=0,
     )
 
 
@@ -53,6 +55,12 @@ def test_speech_factories_choose_stt_and_tts_independently(monkeypatch) -> None:
     assert isinstance(create_text_to_speech_service(), FPTAITextToSpeechService)
 
 
+def test_speech_factory_defaults_to_zipformer(monkeypatch) -> None:
+    monkeypatch.delenv("STT_PROVIDER", raising=False)
+
+    assert isinstance(create_speech_to_text_service(), ZipformerSpeechToTextService)
+
+
 def test_speech_factories_reject_unknown_providers(monkeypatch) -> None:
     monkeypatch.setenv("STT_PROVIDER", "unknown")
     monkeypatch.setenv("TTS_PROVIDER", "unknown")
@@ -62,3 +70,16 @@ def test_speech_factories_reject_unknown_providers(monkeypatch) -> None:
 
     with pytest.raises(ValueError, match="TTS_PROVIDER"):
         create_text_to_speech_service()
+
+
+def test_zipformer_reports_missing_model_files(tmp_path) -> None:
+    service = ZipformerSpeechToTextService(model_dir=str(tmp_path))
+
+    with pytest.raises(ZipformerSpeechToTextError, match="model files are missing"):
+        service.transcribe(
+            SpeechAudio(
+                session_id="session-1",
+                audio_base64="ZHVtbXk=",
+                mime_type="audio/webm",
+            )
+        )
