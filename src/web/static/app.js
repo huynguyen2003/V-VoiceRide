@@ -138,6 +138,7 @@ function renderFormState(context) {
       destination: context.slots.destination,
       vehicle_type: context.slots.vehicle_type,
       confirmed: context.confirmed,
+      booking: context.booking,
     },
     null,
     2,

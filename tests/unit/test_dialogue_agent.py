@@ -1,5 +1,5 @@
 from dialogue import BookingDialogueAgent, BookingSlotExtractor
-from schemas import ConversationContext, ConversationSlots, ConversationTurn
+from schemas import ConversationContext, ConversationSlots, ConversationTurn, MockBooking
 from dialogue.context_tools import ExtractedBookingSlots
 
 
@@ -132,6 +132,7 @@ def test_agent_asks_for_confirmation_when_form_is_complete() -> None:
     assert reply.context.slots.vehicle_type == "xe 4 chỗ"
     assert reply.ready_for_confirmation is True
     assert reply.confirmed is False
+    assert reply.context.booking is None
     assert reply.reply_type == "confirm_booking_details"
     assert reply.audio_key is None
     assert "Bạn xác nhận đặt xe chứ?" in reply.assistant_message
@@ -164,5 +165,48 @@ def test_agent_confirms_booking() -> None:
 
     assert reply.confirmed is True
     assert reply.context.confirmed is True
+    assert reply.context.booking is not None
+    assert reply.context.booking.booking_id.startswith("BK-")
+    assert reply.context.booking.pickup == "VinUni"
+    assert reply.context.booking.destination == "Bệnh viện Bạch Mai"
+    assert reply.context.booking.vehicle_type == "xe 4 chỗ"
+    assert reply.context.booking.status == "mock_confirmed"
     assert reply.reply_type == "booking_confirmed"
-    assert "Đã xác nhận" in reply.assistant_message
+    assert "Booking mock đã được tạo." in reply.assistant_message
+    assert "Mã booking: BK-" in reply.assistant_message
+    assert "Trạng thái: mock_confirmed." in reply.assistant_message
+
+
+def test_agent_clears_existing_booking_when_user_continues_after_confirmation() -> None:
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots(destination="Bệnh viện Việt Đức"))
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="VinUni",
+            destination="Bệnh viện Bạch Mai",
+            vehicle_type="xe 4 chỗ",
+        ),
+        confirmed=True,
+        booking=MockBooking(
+            booking_id="BK-12345678",
+            pickup="VinUni",
+            destination="Bệnh viện Bạch Mai",
+            vehicle_type="xe 4 chỗ",
+        ),
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="Đổi điểm đến sang bệnh viện Việt Đức",
+            context=context,
+        )
+    )
+
+    assert reply.context.confirmed is False
+    assert reply.context.booking is None
+    assert reply.context.slots.destination == "Bệnh viện Việt Đức"
+    assert reply.ready_for_confirmation is True
+    assert reply.reply_type == "confirm_booking_details"

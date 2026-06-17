@@ -5,6 +5,7 @@ from .conversation import (
     ConversationReply,
     ConversationSlots,
     ConversationTurn,
+    MockBooking,
     VoiceConversationReply,
     VoiceConversationTurn,
 )
@@ -15,6 +16,7 @@ __all__ = [
     "ConversationReply",
     "ConversationSlots",
     "ConversationTurn",
+    "MockBooking",
     "SpeechAudio",
     "SpeechText",
     "VoiceConversationReply",

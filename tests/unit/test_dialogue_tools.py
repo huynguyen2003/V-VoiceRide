@@ -6,7 +6,8 @@ from dialogue.context_tools import (
     get_missing_booking_fields,
     update_booking_context,
 )
-from schemas import ConversationContext, ConversationSlots, ConversationTurn
+from schemas import ConversationContext, ConversationSlots, ConversationTurn, MockBooking
+import pytest
 
 
 def test_update_booking_context_only_overwrites_extracted_fields() -> None:
@@ -61,6 +62,12 @@ def test_copy_context_does_not_mutate_original_turn_context() -> None:
     original_context = ConversationContext(
         session_id="old-session",
         slots=ConversationSlots(pickup="VinUni"),
+        booking=MockBooking(
+            booking_id="BK-12345678",
+            pickup="VinUni",
+            destination="Bệnh viện Bạch Mai",
+            vehicle_type="xe 4 chỗ",
+        ),
     )
 
     copied_context = copy_context(
@@ -71,14 +78,42 @@ def test_copy_context_does_not_mutate_original_turn_context() -> None:
         )
     )
     copied_context.slots.pickup = "Hồ Gươm"
+    assert copied_context.booking is not None
+    copied_context.booking.pickup = "Hồ Gươm"
 
     assert original_context.slots.pickup == "VinUni"
+    assert original_context.booking is not None
+    assert original_context.booking.pickup == "VinUni"
     assert copied_context.session_id == "new-session"
 
 
-def test_confirm_booking_sets_confirmed_flag() -> None:
-    context = ConversationContext(session_id="session-1")
+def test_confirm_booking_creates_mock_booking_when_required_fields_exist() -> None:
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="VinUni",
+            destination="Bệnh viện Bạch Mai",
+            vehicle_type="xe 4 chỗ",
+        ),
+    )
 
     confirmed_context = confirm_booking(context)
 
     assert confirmed_context.confirmed is True
+    assert confirmed_context.booking is not None
+    assert confirmed_context.booking.booking_id.startswith("BK-")
+    assert len(confirmed_context.booking.booking_id) == 11
+    assert confirmed_context.booking.pickup == "VinUni"
+    assert confirmed_context.booking.destination == "Bệnh viện Bạch Mai"
+    assert confirmed_context.booking.vehicle_type == "xe 4 chỗ"
+    assert confirmed_context.booking.status == "mock_confirmed"
+
+
+def test_confirm_booking_rejects_missing_required_fields() -> None:
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(destination="Bệnh viện Bạch Mai"),
+    )
+
+    with pytest.raises(ValueError, match="Cannot create booking"):
+        confirm_booking(context)

@@ -7,10 +7,16 @@ __pycache__/
 *$py.class
 venv/
 .venv/
+.venv-ci/
 build/
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
+
+# Local artifacts / generated evaluation data
+logs/
+eval/
+PM.xlsx
 
 # OS
 .DS_Store

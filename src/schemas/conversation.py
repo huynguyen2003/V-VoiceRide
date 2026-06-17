@@ -13,6 +13,17 @@ class ConversationSlots:
 
 
 @dataclass
+class MockBooking:
+    """Booking mock được tạo sau khi người dùng xác nhận đầy đủ thông tin."""
+
+    booking_id: str
+    pickup: str
+    destination: str
+    vehicle_type: str
+    status: str = "mock_confirmed"
+
+
+@dataclass
 class ConversationContext:
     """Trạng thái hội thoại đặt xe sau mỗi lượt chat hoặc voice."""
 
@@ -20,6 +31,7 @@ class ConversationContext:
     slots: ConversationSlots = field(default_factory=ConversationSlots)
     last_assistant_message: str | None = None
     confirmed: bool = False
+    booking: MockBooking | None = None
 
 
 @dataclass
