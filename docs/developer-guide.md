@@ -105,13 +105,66 @@ Kết quả mong muốn:
 zipformer deps ok
 ```
 
-Model Zipformer không được commit vào git. Dev cần tạo thư mục:
+Model Zipformer không được commit vào git. Code hiện tại đang load model theo đúng các tên file sau trong
+`src/speech/speech_to_text/zipformer/recognizer.py`:
+
+```text
+encoder-epoch-20-avg-10.int8.onnx
+decoder-epoch-20-avg-10.int8.onnx
+joiner-epoch-20-avg-10.int8.onnx
+config.json
+```
+
+Nguồn model khuyến nghị cho project này:
+
+```text
+https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h
+```
+
+Lý do dùng nguồn này: repo đó có đúng bộ file mà code hiện tại đang yêu cầu. Sherpa-onnx cũng có bản
+Vietnamese 30M int8 mới hơn tại `csukuangfj2/sherpa-onnx-zipformer-vi-30M-int8-2026-02-09`, nhưng bản
+đó dùng tên file khác (`encoder.int8.onnx`, `decoder.onnx`, `joiner.int8.onnx`, `tokens.txt`). Nếu dùng
+bản đó thì phải đổi code hoặc map lại tên file, nên không dùng làm mặc định cho repo này.
+
+### Cách 1: Tải bằng Git LFS
+
+Cài Git LFS nếu máy chưa có:
+
+```powershell
+git lfs install
+```
+
+Tải model ra thư mục tạm ngoài git:
+
+```powershell
+New-Item -ItemType Directory -Force tmp
+git clone https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h tmp\Zipformer-30M-RNNT-6000h
+```
+
+Tạo thư mục model local trong project:
 
 ```powershell
 New-Item -ItemType Directory -Force eval\stt\models\zipformer-30m
 ```
 
-Sau đó đặt đủ các file model vào:
+Copy đúng 4 file app cần:
+
+```powershell
+Copy-Item tmp\Zipformer-30M-RNNT-6000h\encoder-epoch-20-avg-10.int8.onnx eval\stt\models\zipformer-30m\
+Copy-Item tmp\Zipformer-30M-RNNT-6000h\decoder-epoch-20-avg-10.int8.onnx eval\stt\models\zipformer-30m\
+Copy-Item tmp\Zipformer-30M-RNNT-6000h\joiner-epoch-20-avg-10.int8.onnx eval\stt\models\zipformer-30m\
+Copy-Item tmp\Zipformer-30M-RNNT-6000h\config.json eval\stt\models\zipformer-30m\
+```
+
+### Cách 2: Tải thủ công từ Hugging Face
+
+Nếu không dùng Git LFS, mở:
+
+```text
+https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h/tree/main
+```
+
+Tải thủ công 4 file sau và đặt vào:
 
 ```text
 eval/stt/models/zipformer-30m/
@@ -119,6 +172,30 @@ eval/stt/models/zipformer-30m/
   encoder-epoch-20-avg-10.int8.onnx
   decoder-epoch-20-avg-10.int8.onnx
   joiner-epoch-20-avg-10.int8.onnx
+```
+
+Kiểm tra đủ file:
+
+```powershell
+$modelDir = "eval\stt\models\zipformer-30m"
+$required = @(
+  "config.json",
+  "encoder-epoch-20-avg-10.int8.onnx",
+  "decoder-epoch-20-avg-10.int8.onnx",
+  "joiner-epoch-20-avg-10.int8.onnx"
+)
+$required | ForEach-Object {
+  if (-not (Test-Path (Join-Path $modelDir $_))) {
+    throw "Missing Zipformer model file: $_"
+  }
+}
+"zipformer model files ok"
+```
+
+Kết quả mong muốn:
+
+```text
+zipformer model files ok
 ```
 
 Cấu hình `.env` tối thiểu cho Zipformer:
