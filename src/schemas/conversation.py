@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 
+from .speech import SpeechText
+
 
 @dataclass
 class ConversationSlots:
@@ -42,3 +44,23 @@ class ConversationReply:
     tts_text: str | None = None
     ready_for_confirmation: bool = False
     confirmed: bool = False
+
+
+@dataclass
+class VoiceConversationTurn:
+    """Input của một lượt hội thoại bằng giọng nói."""
+
+    session_id: str
+    audio_base64: str | None = None
+    audio_path: str | None = None
+    mime_type: str = "audio/webm"
+    language: str = "vi"
+    context: ConversationContext | None = None
+
+
+@dataclass
+class VoiceConversationReply:
+    """Output gồm transcript STT và phản hồi hội thoại."""
+
+    speech_text: SpeechText
+    conversation_reply: ConversationReply

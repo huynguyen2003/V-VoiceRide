@@ -1,6 +1,13 @@
 """Shared data schemas for module contracts."""
 
-from .conversation import ConversationContext, ConversationReply, ConversationSlots, ConversationTurn
+from .conversation import (
+    ConversationContext,
+    ConversationReply,
+    ConversationSlots,
+    ConversationTurn,
+    VoiceConversationReply,
+    VoiceConversationTurn,
+)
 from .speech import SpeechAudio, SpeechText
 
 __all__ = [
@@ -10,4 +17,6 @@ __all__ = [
     "ConversationTurn",
     "SpeechAudio",
     "SpeechText",
+    "VoiceConversationReply",
+    "VoiceConversationTurn",
 ]
