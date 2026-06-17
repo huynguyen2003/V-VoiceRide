@@ -1,7 +1,16 @@
 from dataclasses import dataclass
 from uuid import uuid4
 
-from schemas import ConversationContext, ConversationSlots, ConversationTurn, MockBooking
+from schemas import (
+    BookingLocation,
+    ConversationContext,
+    ConversationSlots,
+    ConversationTurn,
+    DeferredLocationResolution,
+    LocationCandidate,
+    MockBooking,
+    PendingLocationResolution,
+)
 
 FIELD_ORDER = ["pickup", "destination", "vehicle_type"]
 
@@ -29,8 +38,8 @@ def copy_context(turn: ConversationTurn) -> ConversationContext:
     if turn.context.booking:
         booking = MockBooking(
             booking_id=turn.context.booking.booking_id,
-            pickup=turn.context.booking.pickup,
-            destination=turn.context.booking.destination,
+            pickup=_copy_booking_location(turn.context.booking.pickup) or "",
+            destination=_copy_booking_location(turn.context.booking.destination) or "",
             vehicle_type=turn.context.booking.vehicle_type,
             status=turn.context.booking.status,
         )
@@ -38,10 +47,18 @@ def copy_context(turn: ConversationTurn) -> ConversationContext:
     return ConversationContext(
         session_id=turn.session_id,
         slots=ConversationSlots(
-            pickup=turn.context.slots.pickup,
-            destination=turn.context.slots.destination,
+            pickup=_copy_booking_location(turn.context.slots.pickup),
+            destination=_copy_booking_location(turn.context.slots.destination),
             vehicle_type=turn.context.slots.vehicle_type,
         ),
+        pending_location=_copy_pending_location(turn.context.pending_location),
+        deferred_locations=[
+            DeferredLocationResolution(
+                field_name=deferred.field_name,
+                original_text=deferred.original_text,
+            )
+            for deferred in turn.context.deferred_locations
+        ],
         last_assistant_message=turn.context.last_assistant_message,
         confirmed=turn.context.confirmed,
         booking=booking,
@@ -58,12 +75,14 @@ def detect_booking_slot_changes(
         extracted_value = getattr(extracted_slots, field_name)
         if not current_value or not extracted_value:
             continue
-        if _normalize_slot_value(current_value) == _normalize_slot_value(extracted_value):
+        if _normalize_slot_value(slot_display(current_value)) == _normalize_slot_value(
+            extracted_value
+        ):
             continue
         changes.append(
             BookingSlotChange(
                 field_name=field_name,
-                old_value=current_value,
+                old_value=slot_display(current_value),
                 new_value=extracted_value,
             )
         )
@@ -100,6 +119,43 @@ def confirm_booking(context: ConversationContext) -> ConversationContext:
         vehicle_type=context.slots.vehicle_type or "",
     )
     return context
+
+
+def slot_display(value: BookingLocation | str | None) -> str:
+    if isinstance(value, BookingLocation):
+        return value.display
+    return value or ""
+
+
+def _copy_booking_location(value: BookingLocation | str | None) -> BookingLocation | str | None:
+    if isinstance(value, BookingLocation):
+        return BookingLocation(
+            ref_id=value.ref_id,
+            name=value.name,
+            display=value.display,
+            address=value.address,
+        )
+    return value
+
+
+def _copy_pending_location(
+    pending_location: PendingLocationResolution | None,
+) -> PendingLocationResolution | None:
+    if pending_location is None:
+        return None
+    return PendingLocationResolution(
+        field_name=pending_location.field_name,
+        original_text=pending_location.original_text,
+        candidates=[
+            LocationCandidate(
+                ref_id=candidate.ref_id,
+                name=candidate.name,
+                display=candidate.display,
+                address=candidate.address,
+            )
+            for candidate in pending_location.candidates
+        ],
+    )
 
 
 def _normalize_slot_value(value: str) -> str:
