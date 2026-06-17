@@ -13,6 +13,13 @@ class ExtractedBookingSlots:
     wants_confirmation: bool = False
 
 
+@dataclass(frozen=True)
+class BookingSlotChange:
+    field_name: str
+    old_value: str
+    new_value: str
+
+
 def copy_context(turn: ConversationTurn) -> ConversationContext:
     if not turn.context:
         return ConversationContext(session_id=turn.session_id)
@@ -27,6 +34,28 @@ def copy_context(turn: ConversationTurn) -> ConversationContext:
         last_assistant_message=turn.context.last_assistant_message,
         confirmed=turn.context.confirmed,
     )
+
+
+def detect_booking_slot_changes(
+    context: ConversationContext,
+    extracted_slots: ExtractedBookingSlots,
+) -> list[BookingSlotChange]:
+    changes: list[BookingSlotChange] = []
+    for field_name in FIELD_ORDER:
+        current_value = getattr(context.slots, field_name)
+        extracted_value = getattr(extracted_slots, field_name)
+        if not current_value or not extracted_value:
+            continue
+        if _normalize_slot_value(current_value) == _normalize_slot_value(extracted_value):
+            continue
+        changes.append(
+            BookingSlotChange(
+                field_name=field_name,
+                old_value=current_value,
+                new_value=extracted_value,
+            )
+        )
+    return changes
 
 
 def update_booking_context(
@@ -49,3 +78,7 @@ def get_missing_booking_fields(context: ConversationContext) -> list[str]:
 def confirm_booking(context: ConversationContext) -> ConversationContext:
     context.confirmed = True
     return context
+
+
+def _normalize_slot_value(value: str) -> str:
+    return " ".join(value.casefold().split())

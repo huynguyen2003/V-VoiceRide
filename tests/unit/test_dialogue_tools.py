@@ -1,4 +1,5 @@
 from dialogue.context_tools import (
+    detect_booking_slot_changes,
     ExtractedBookingSlots,
     confirm_booking,
     copy_context,
@@ -20,6 +21,31 @@ def test_update_booking_context_only_overwrites_extracted_fields() -> None:
     assert updated_context.slots.pickup == "VinUni"
     assert updated_context.slots.destination == "Bạch Mai"
     assert updated_context.slots.vehicle_type == "xe máy"
+
+
+def test_detect_booking_slot_changes_returns_existing_field_updates() -> None:
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(destination="Bệnh viện Bạch Mai"),
+    )
+    extracted_slots = ExtractedBookingSlots(destination="Bệnh viện Việt Đức")
+
+    changes = detect_booking_slot_changes(context, extracted_slots)
+
+    assert len(changes) == 1
+    assert changes[0].field_name == "destination"
+    assert changes[0].old_value == "Bệnh viện Bạch Mai"
+    assert changes[0].new_value == "Bệnh viện Việt Đức"
+
+
+def test_detect_booking_slot_changes_ignores_same_values_with_different_spacing() -> None:
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(destination="Bệnh viện Bạch Mai"),
+    )
+    extracted_slots = ExtractedBookingSlots(destination="  bệnh viện   bạch mai ")
+
+    assert detect_booking_slot_changes(context, extracted_slots) == []
 
 
 def test_get_missing_booking_fields_returns_ordered_fields() -> None:

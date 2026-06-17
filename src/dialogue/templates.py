@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Sequence
 
 from schemas import ConversationSlots
 
@@ -29,8 +30,39 @@ MISSING_FIELD_REPLIES = {
 }
 
 
+SLOT_LABELS = {
+    "pickup": "điểm đón",
+    "destination": "điểm đến",
+    "vehicle_type": "loại xe",
+}
+
+
 def missing_field_reply(field_name: str) -> ReplyTemplate:
     return MISSING_FIELD_REPLIES[field_name]
+
+
+def slot_update_message(changes: Sequence[tuple[str, str]]) -> str:
+    if not changes:
+        return ""
+
+    update_parts = [
+        f"{SLOT_LABELS.get(field_name, field_name)} thành {new_value}"
+        for field_name, new_value in changes
+    ]
+    if len(update_parts) == 1:
+        return f"Tôi đã cập nhật {update_parts[0]}."
+
+    return f"Tôi đã cập nhật {', '.join(update_parts[:-1])} và {update_parts[-1]}."
+
+
+def with_slot_update_message(
+    assistant_message: str,
+    changes: Sequence[tuple[str, str]],
+) -> str:
+    update_message = slot_update_message(changes)
+    if not update_message:
+        return assistant_message
+    return f"{update_message} {assistant_message}"
 
 
 def confirmation_message(slots: ConversationSlots) -> str:
