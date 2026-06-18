@@ -99,7 +99,13 @@ async function transcribeRecording() {
       language: "vi",
     });
     transcript.value = result.text;
-    setStatus(result.text ? "Đã tạo transcript." : "Không nhận được transcript từ backend.");
+    if (result.text) {
+      const provider = result.provider ? ` bằng ${result.provider}` : "";
+      const latency = result.latency_ms != null ? ` trong ${result.latency_ms}ms` : "";
+      setStatus(`Đã tạo transcript${provider}${latency}.`);
+    } else {
+      setStatus("Không nhận được transcript từ backend.");
+    }
   } catch (error) {
     setStatus(error.message);
   } finally {

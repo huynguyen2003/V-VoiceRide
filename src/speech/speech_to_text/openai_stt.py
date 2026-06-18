@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -27,17 +28,21 @@ class OpenAISpeechToTextService(SpeechToTextService):
         audio_bytes = _read_audio_bytes(speech_audio)
         filename = _filename_for_mime_type(speech_audio.mime_type)
 
+        start = time.perf_counter()
         response = client.audio.transcriptions.create(
             model=self._model,
             file=(filename, audio_bytes, speech_audio.mime_type),
             language=speech_audio.language,
         )
+        latency_ms = round((time.perf_counter() - start) * 1000)
 
         return SpeechText(
             session_id=speech_audio.session_id,
             text=response.text,
             language=speech_audio.language,
             speaker="user",
+            provider="openai",
+            latency_ms=latency_ms,
         )
 
 
