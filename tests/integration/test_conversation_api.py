@@ -3,6 +3,8 @@ from fastapi.testclient import TestClient
 import api.conversation_routes as conversation_routes
 from app import app
 from schemas import ConversationContext, ConversationReply, ConversationSlots, ConversationTurn
+from schemas import MockBooking
+from schemas import SpeechAudio, SpeechText
 
 
 class FakeBookingDialogueService:
@@ -30,6 +32,49 @@ class FakeBookingDialogueService:
         )
 
 
+class FakeSpeechToTextService:
+    def transcribe(self, speech_audio: SpeechAudio) -> SpeechText:
+        return SpeechText(
+            session_id=speech_audio.session_id,
+            text="Đưa tôi đến Bệnh viện Bạch Mai",
+            language=speech_audio.language,
+            speaker="user",
+            provider="fake-stt",
+            latency_ms=12,
+        )
+
+
+class FakeConfirmedBookingDialogueService:
+    def handle_turn(self, turn: ConversationTurn) -> ConversationReply:
+        booking = MockBooking(
+            booking_id="BK-12345678",
+            pickup="VinUni",
+            destination="Bệnh viện Bạch Mai",
+            vehicle_type="xe 4 chỗ",
+        )
+        context = ConversationContext(
+            session_id=turn.session_id,
+            slots=ConversationSlots(
+                pickup=booking.pickup,
+                destination=booking.destination,
+                vehicle_type=booking.vehicle_type,
+            ),
+            last_assistant_message="Booking mock đã được tạo.",
+            confirmed=True,
+            booking=booking,
+        )
+        return ConversationReply(
+            session_id=turn.session_id,
+            assistant_message=context.last_assistant_message or "",
+            context=context,
+            missing_fields=[],
+            reply_type="booking_confirmed",
+            tts_text=context.last_assistant_message,
+            ready_for_confirmation=True,
+            confirmed=True,
+        )
+
+
 def test_conversation_chat_endpoint_updates_booking_context(monkeypatch) -> None:
     monkeypatch.setattr(
         conversation_routes,
@@ -54,8 +99,125 @@ def test_conversation_chat_endpoint_updates_booking_context(monkeypatch) -> None
         "destination": "Bệnh viện Bạch Mai",
         "vehicle_type": "xe 4 chỗ",
     }
+    assert data["context"]["booking"] is None
     assert data["reply_type"] == "confirm_booking_details"
     assert data["audio_key"] is None
     assert data["tts_text"] == data["assistant_message"]
     assert data["ready_for_confirmation"] is True
     assert data["confirmed"] is False
+
+
+def test_conversation_voice_endpoint_transcribes_then_updates_context(monkeypatch) -> None:
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_speech_to_text_service",
+        lambda: FakeSpeechToTextService(),
+    )
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_booking_dialogue_service",
+        lambda: FakeBookingDialogueService(),
+    )
+    client = TestClient(app)
+
+    response = client.post(
+        "/conversation/voice",
+        json={
+            "session_id": "session-voice-1",
+            "audio_base64": "ZHVtbXk=",
+            "mime_type": "audio/webm",
+            "language": "vi",
+            "context": None,
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["speech_text"] == {
+        "session_id": "session-voice-1",
+        "text": "Đưa tôi đến Bệnh viện Bạch Mai",
+        "language": "vi",
+        "speaker": "user",
+        "is_final": True,
+        "provider": "fake-stt",
+        "latency_ms": 12,
+    }
+    assert data["conversation_reply"]["session_id"] == "session-voice-1"
+    assert data["conversation_reply"]["context"]["slots"] == {
+        "pickup": "VinUni",
+        "destination": "Bệnh viện Bạch Mai",
+        "vehicle_type": "xe 4 chỗ",
+    }
+    assert data["conversation_reply"]["context"]["booking"] is None
+    assert data["conversation_reply"]["reply_type"] == "confirm_booking_details"
+
+
+def test_conversation_chat_endpoint_returns_booking_after_confirmation(monkeypatch) -> None:
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_booking_dialogue_service",
+        lambda: FakeConfirmedBookingDialogueService(),
+    )
+    client = TestClient(app)
+
+    response = client.post(
+        "/conversation/chat",
+        json={
+            "session_id": "session-1",
+            "message": "Xác nhận",
+            "context": {
+                "session_id": "session-1",
+                "slots": {
+                    "pickup": "VinUni",
+                    "destination": "Bệnh viện Bạch Mai",
+                    "vehicle_type": "xe 4 chỗ",
+                },
+                "confirmed": False,
+                "booking": None,
+            },
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["confirmed"] is True
+    assert data["reply_type"] == "booking_confirmed"
+    assert data["context"]["confirmed"] is True
+    assert data["context"]["booking"] == {
+        "booking_id": "BK-12345678",
+        "pickup": "VinUni",
+        "destination": "Bệnh viện Bạch Mai",
+        "vehicle_type": "xe 4 chỗ",
+        "status": "mock_confirmed",
+    }
+
+
+def test_conversation_voice_endpoint_returns_booking_after_confirmation(monkeypatch) -> None:
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_speech_to_text_service",
+        lambda: FakeSpeechToTextService(),
+    )
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_booking_dialogue_service",
+        lambda: FakeConfirmedBookingDialogueService(),
+    )
+    client = TestClient(app)
+
+    response = client.post(
+        "/conversation/voice",
+        json={
+            "session_id": "session-voice-1",
+            "audio_base64": "ZHVtbXk=",
+            "mime_type": "audio/webm",
+            "language": "vi",
+            "context": None,
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["conversation_reply"]["confirmed"] is True
+    assert data["conversation_reply"]["context"]["booking"]["booking_id"] == "BK-12345678"
+    assert data["conversation_reply"]["context"]["booking"]["status"] == "mock_confirmed"

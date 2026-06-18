@@ -3,33 +3,29 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>V-VoiceRide Speech Test</title>
+    <title>V-VoiceRide Voice Booking</title>
     <link rel="stylesheet" href="/static/styles.css" />
-    <script src="/static/app.js" defer></script>
+    <script src="/static/app.js?v=voice-booking-2" defer></script>
   </head>
   <body>
     <main>
-      <h1>V-VoiceRide Speech Test</h1>
+      <h1>V-VoiceRide Voice Booking</h1>
 
-      <section>
-        <label for="transcript">Transcript</label>
-        <textarea id="transcript" placeholder="Bấm ghi âm, nói thử, rồi bấm dừng."></textarea>
-        <div class="actions">
+      <section class="booking-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Đặt xe bằng giọng nói</h2>
+            <p>Nói yêu cầu đặt xe, hệ thống sẽ tự chuyển thành tin nhắn và hỏi lại khi thiếu thông tin.</p>
+          </div>
           <button id="recordButton" type="button">Bắt đầu ghi âm</button>
-          <button id="speakButton" class="secondary" type="button">Đọc transcript</button>
         </div>
         <p id="status"></p>
-        <audio id="audioPlayer" controls hidden></audio>
-      </section>
-
-      <section>
-        <label for="chatInput">Chat đặt xe</label>
         <div id="chatLog" aria-live="polite"></div>
         <form id="chatForm">
           <input
             id="chatInput"
             autocomplete="off"
-            placeholder="Ví dụ: Tôi muốn đặt xe từ VinUni đến Bệnh viện Bạch Mai"
+            placeholder="Hoặc nhập tay: Tôi muốn đặt xe từ VinUni đến Bệnh viện Bạch Mai"
             type="text"
           />
           <button type="submit">Gửi</button>

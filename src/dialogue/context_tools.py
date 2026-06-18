@@ -1,6 +1,7 @@
 from dataclasses import dataclass
+from uuid import uuid4
 
-from schemas import ConversationContext, ConversationSlots, ConversationTurn
+from schemas import ConversationContext, ConversationSlots, ConversationTurn, MockBooking
 
 FIELD_ORDER = ["pickup", "destination", "vehicle_type"]
 
@@ -24,6 +25,16 @@ def copy_context(turn: ConversationTurn) -> ConversationContext:
     if not turn.context:
         return ConversationContext(session_id=turn.session_id)
 
+    booking = None
+    if turn.context.booking:
+        booking = MockBooking(
+            booking_id=turn.context.booking.booking_id,
+            pickup=turn.context.booking.pickup,
+            destination=turn.context.booking.destination,
+            vehicle_type=turn.context.booking.vehicle_type,
+            status=turn.context.booking.status,
+        )
+
     return ConversationContext(
         session_id=turn.session_id,
         slots=ConversationSlots(
@@ -33,6 +44,7 @@ def copy_context(turn: ConversationTurn) -> ConversationContext:
         ),
         last_assistant_message=turn.context.last_assistant_message,
         confirmed=turn.context.confirmed,
+        booking=booking,
     )
 
 
@@ -76,7 +88,17 @@ def get_missing_booking_fields(context: ConversationContext) -> list[str]:
 
 
 def confirm_booking(context: ConversationContext) -> ConversationContext:
+    missing_fields = get_missing_booking_fields(context)
+    if missing_fields:
+        raise ValueError("Cannot create booking before all required fields are provided.")
+
     context.confirmed = True
+    context.booking = MockBooking(
+        booking_id=f"BK-{uuid4().hex[:8].upper()}",
+        pickup=context.slots.pickup or "",
+        destination=context.slots.destination or "",
+        vehicle_type=context.slots.vehicle_type or "",
+    )
     return context
 
 

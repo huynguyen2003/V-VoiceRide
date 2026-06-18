@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Sequence
 
-from schemas import ConversationSlots
+from schemas import ConversationSlots, MockBooking
 
 
 @dataclass(frozen=True)
@@ -72,8 +72,12 @@ def confirmation_message(slots: ConversationSlots) -> str:
     )
 
 
-def confirmed_message(slots: ConversationSlots) -> str:
+def confirmed_message(booking: MockBooking) -> str:
     return (
-        f"Đã xác nhận đặt {slots.vehicle_type} từ {slots.pickup} đến {slots.destination}. "
-        "Đây là booking mock để kiểm thử luồng đặt xe."
+        "Booking mock đã được tạo. "
+        f"Mã booking: {booking.booking_id}. "
+        f"Điểm đón: {booking.pickup}. "
+        f"Điểm đến: {booking.destination}. "
+        f"Loại xe: {booking.vehicle_type}. "
+        f"Trạng thái: {booking.status}."
     )

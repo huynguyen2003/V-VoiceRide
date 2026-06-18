@@ -1,8 +1,5 @@
 const recordButton = document.querySelector("#recordButton");
-const speakButton = document.querySelector("#speakButton");
-const transcript = document.querySelector("#transcript");
 const statusText = document.querySelector("#status");
-const audioPlayer = document.querySelector("#audioPlayer");
 const chatForm = document.querySelector("#chatForm");
 const chatInput = document.querySelector("#chatInput");
 const chatLog = document.querySelector("#chatLog");
@@ -11,6 +8,7 @@ const formState = document.querySelector("#formState");
 let mediaRecorder;
 let recordedChunks = [];
 let conversationContext;
+const currentSessionId = crypto.randomUUID();
 
 function setStatus(message) {
   statusText.textContent = message;
@@ -80,7 +78,7 @@ async function stopRecording() {
   mediaRecorder.stop();
   recordButton.disabled = true;
   recordButton.textContent = "Đang xử lý...";
-  setStatus("Đang chuyển giọng nói thành văn bản...");
+  setStatus("Đang chuyển giọng nói thành văn bản và gửi vào chatbot...");
 }
 
 async function transcribeRecording() {
@@ -92,17 +90,27 @@ async function transcribeRecording() {
     const audioMimeType = mediaRecorder.mimeType || "audio/webm";
     const audioBlob = new Blob(recordedChunks, { type: audioMimeType });
     const audioBase64 = await blobToBase64(audioBlob);
-    const result = await postJson("/speech/transcribe", {
-      session_id: crypto.randomUUID(),
+    const result = await postJson("/conversation/voice", {
+      session_id: currentSessionId,
       audio_base64: audioBase64,
       mime_type: audioMimeType,
       language: "vi",
+      context: conversationContext,
     });
-    transcript.value = result.text;
-    if (result.text) {
-      const provider = result.provider ? ` bằng ${result.provider}` : "";
-      const latency = result.latency_ms != null ? ` trong ${result.latency_ms}ms` : "";
-      setStatus(`Đã tạo transcript${provider}${latency}.`);
+    const speechText = result.speech_text;
+    const conversationReply = result.conversation_reply;
+    if (speechText.text) {
+      appendChatMessage("user", speechText.text);
+      conversationContext = conversationReply.context;
+      appendChatMessage("assistant", conversationReply.assistant_message);
+      if (conversationReply.audio_key) {
+        appendChatMessage("assistant", `Audio thu sẵn: ${conversationReply.audio_key}`);
+      }
+      renderFormState(conversationContext);
+
+      const provider = speechText.provider ? ` bằng ${speechText.provider}` : "";
+      const latency = speechText.latency_ms != null ? ` trong ${speechText.latency_ms}ms` : "";
+      setStatus(`Đã tạo transcript${provider}${latency} và gửi vào chatbot.`);
     } else {
       setStatus("Không nhận được transcript từ backend.");
     }
@@ -112,33 +120,6 @@ async function transcribeRecording() {
     recordButton.disabled = false;
     recordButton.textContent = "Bắt đầu ghi âm";
     mediaRecorder = undefined;
-  }
-}
-
-async function synthesizeTranscript() {
-  if (!transcript.value.trim()) {
-    setStatus("Chưa có transcript để đọc.");
-    return;
-  }
-
-  speakButton.disabled = true;
-  setStatus("Đang tạo audio từ transcript...");
-  try {
-    const result = await postJson("/speech/synthesize", {
-      session_id: crypto.randomUUID(),
-      text: transcript.value,
-      language: "vi",
-      speaker: "assistant",
-      is_final: true,
-    });
-    audioPlayer.src = `data:${result.mime_type};base64,${result.audio_base64}`;
-    audioPlayer.hidden = false;
-    await audioPlayer.play();
-    setStatus("Đã tạo audio.");
-  } catch (error) {
-    setStatus(error.message);
-  } finally {
-    speakButton.disabled = false;
   }
 }
 
@@ -157,6 +138,7 @@ function renderFormState(context) {
       destination: context.slots.destination,
       vehicle_type: context.slots.vehicle_type,
       confirmed: context.confirmed,
+      booking: context.booking,
     },
     null,
     2,
@@ -166,7 +148,7 @@ function renderFormState(context) {
 async function sendChatMessage(message) {
   appendChatMessage("user", message);
   const result = await postJson("/conversation/chat", {
-    session_id: conversationContext?.session_id || crypto.randomUUID(),
+    session_id: conversationContext?.session_id || currentSessionId,
     message,
     context: conversationContext,
   });
@@ -191,8 +173,6 @@ recordButton.addEventListener("click", async () => {
     setStatus(error.message);
   }
 });
-
-speakButton.addEventListener("click", synthesizeTranscript);
 
 chatForm.addEventListener("submit", async (event) => {
   event.preventDefault();

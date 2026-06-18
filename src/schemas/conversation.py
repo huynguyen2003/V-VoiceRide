@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 
+from .speech import SpeechText
+
 
 @dataclass
 class ConversationSlots:
@@ -11,6 +13,17 @@ class ConversationSlots:
 
 
 @dataclass
+class MockBooking:
+    """Booking mock được tạo sau khi người dùng xác nhận đầy đủ thông tin."""
+
+    booking_id: str
+    pickup: str
+    destination: str
+    vehicle_type: str
+    status: str = "mock_confirmed"
+
+
+@dataclass
 class ConversationContext:
     """Trạng thái hội thoại đặt xe sau mỗi lượt chat hoặc voice."""
 
@@ -18,6 +31,7 @@ class ConversationContext:
     slots: ConversationSlots = field(default_factory=ConversationSlots)
     last_assistant_message: str | None = None
     confirmed: bool = False
+    booking: MockBooking | None = None
 
 
 @dataclass
@@ -42,3 +56,23 @@ class ConversationReply:
     tts_text: str | None = None
     ready_for_confirmation: bool = False
     confirmed: bool = False
+
+
+@dataclass
+class VoiceConversationTurn:
+    """Input của một lượt hội thoại bằng giọng nói."""
+
+    session_id: str
+    audio_base64: str | None = None
+    audio_path: str | None = None
+    mime_type: str = "audio/webm"
+    language: str = "vi"
+    context: ConversationContext | None = None
+
+
+@dataclass
+class VoiceConversationReply:
+    """Output gồm transcript STT và phản hồi hội thoại."""
+
+    speech_text: SpeechText
+    conversation_reply: ConversationReply

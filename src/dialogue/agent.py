@@ -26,6 +26,7 @@ class BookingDialogueAgent:
         context = copy_context(turn)
         if context.confirmed:
             context.confirmed = False
+            context.booking = None
 
         extracted_slots = self._slot_extractor.extract(turn)
         slot_changes = detect_booking_slot_changes(context, extracted_slots)
@@ -36,7 +37,7 @@ class BookingDialogueAgent:
         if not missing_fields and extracted_slots.wants_confirmation:
             context = confirm_booking(context)
             assistant_message = with_slot_update_message(
-                confirmed_message(context.slots),
+                confirmed_message(context.booking),
                 update_changes,
             )
             context.last_assistant_message = assistant_message
