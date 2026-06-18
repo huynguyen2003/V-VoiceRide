@@ -56,6 +56,13 @@ OPENAI_TTS_VOICE=alloy
 DIALOGUE_PROVIDER=agent
 LLM_PROVIDER=openai
 OPENAI_DIALOGUE_MODEL=gpt-4o-mini
+
+MAP_PROVIDER=vietmap
+VIETMAP_API_KEY=
+VIETMAP_SEARCH_URL=https://maps.vietmap.vn/api/search/v4
+VIETMAP_DISPLAY_TYPE=5
+VIETMAP_FOCUS=21.028511,105.804817
+VIETMAP_TIMEOUT_SECONDS=5
 ```
 
 Ý nghĩa:
@@ -82,6 +89,8 @@ OPENAI_API_KEY=sk-...
 ```
 
 Dialogue hiện dùng LLM provider thật, nên cần `OPENAI_API_KEY` nếu test `/conversation/chat` bằng flow thật.
+
+Location search hiện dùng `MAP_PROVIDER=vietmap`. Khi chạy flow thật, backend cần `VIETMAP_API_KEY` để gọi Vietmap Search v4. Vietmap key không được gọi từ frontend. `VIETMAP_FOCUS` đang set sẵn tọa độ khu vực demo để Vietmap ưu tiên kết quả gần khu vực đó; nếu sau này frontend gửi vị trí người dùng thì backend có thể ưu tiên focus động.
 
 ## Thiết Lập Zipformer Local
 
@@ -403,10 +412,15 @@ src/
     booking_service.py
     context_tools.py
     factory.py
+    location_reply_interpreter.py
     templates.py
     extractors/
       base.py
       llm_booking_slot_extractor.py
+    locations/
+      base.py
+      factory.py
+      vietmap.py
 
   llm/
     base.py
@@ -416,6 +430,7 @@ src/
   prompts/
     booking.py
     booking_slot_extraction_system.txt
+    pending_location_reply_system.txt
 
   speech/
     factory.py
@@ -487,6 +502,8 @@ ConversationTurn
 -> BookingDialogueAgent
 -> BookingSlotExtractor
 -> LLMProvider
+-> LocationResolver (nếu có pickup/destination mới)
+-> PendingLocationReplyInterpreter (nếu đang chờ user chọn địa điểm)
 -> ConversationReply
 ```
 
@@ -496,8 +513,12 @@ Các file chính:
 - `agent.py`: điều phối form-filling.
 - `context_tools.py`: thao tác deterministic với context/form.
 - `templates.py`: câu trả lời, `reply_type`, `audio_key`.
+- `location_reply_interpreter.py`: dùng LLM phân loại câu trả lời khi bot đang hỏi user chọn địa điểm.
 - `extractors/base.py`: interface extractor.
 - `extractors/llm_booking_slot_extractor.py`: dùng LLM provider để trích slot.
+- `locations/base.py`: interface `LocationResolver` và helper chuyển candidate thành booking location.
+- `locations/vietmap.py`: implementation Vietmap Search v4.
+- `locations/factory.py`: chọn map provider qua `MAP_PROVIDER`.
 
 ### `src/llm`
 
@@ -519,7 +540,11 @@ Hiện prompt booking nằm ở:
 
 ```text
 src/prompts/booking_slot_extraction_system.txt
+src/prompts/pending_location_reply_system.txt
 ```
+
+- `booking_slot_extraction_system.txt`: trích `pickup`, `destination`, `vehicle_type`, `wants_confirmation`.
+- `pending_location_reply_system.txt`: khi bot đang hỏi chọn địa điểm, phân loại user đang `select`, `refine`, hay `unknown`.
 
 Dev có thể sửa prompt text trực tiếp mà không cần sửa logic Python.
 
@@ -566,6 +591,8 @@ Mỗi lượt chat:
 User message + ConversationContext
 -> LLMBookingSlotExtractor
 -> ExtractedBookingSlots
+-> LocationResolver cho pickup/destination mới
+-> PendingLocationReplyInterpreter nếu đang chờ user chọn địa điểm
 -> update context
 -> check missing fields
 -> ask missing field / ask confirmation / confirm booking
@@ -577,11 +604,27 @@ Context chỉ giữ trạng thái cần thiết:
 pickup
 destination
 vehicle_type
+pending_location
+deferred_locations
 last_assistant_message
 confirmed
+booking
 ```
 
 Không lưu audio trong context.
+
+`pickup` và `destination` có thể là object `BookingLocation` sau khi đã chốt qua map provider:
+
+```json
+{
+  "ref_id": "geocode:...",
+  "name": "Bệnh viện Bạch Mai",
+  "display": "Bệnh viện Bạch Mai, Hà Nội",
+  "address": "Hà Nội"
+}
+```
+
+Khi Vietmap trả nhiều ứng viên, agent set `pending_location` và hỏi user chọn. Nếu user đã nói cả pickup và destination nhưng pickup cần clarify trước, destination được lưu tạm trong `deferred_locations` để xử lý sau khi pickup được chốt.
 
 ## `audio_key` Và Audio Thu Sẵn
 
@@ -610,6 +653,38 @@ Ví dụ:
 - Nếu chưa có audio thu sẵn: dùng `tts_text` để gọi TTS.
 
 ## Thêm Provider Mới
+
+### Thêm Map Provider
+
+Map provider được đóng gói trong `src/dialogue/locations`.
+
+Tạo file mới, ví dụ:
+
+```text
+src/dialogue/locations/mapbox.py
+```
+
+Implement interface:
+
+```python
+class MapboxLocationResolver:
+    def search(self, text: str) -> list[LocationCandidate]:
+        ...
+```
+
+Sau đó cập nhật:
+
+```text
+src/dialogue/locations/factory.py
+```
+
+và `.env`:
+
+```env
+MAP_PROVIDER=mapbox
+```
+
+`BookingDialogueAgent` chỉ phụ thuộc `LocationResolver`, nên không cần sửa agent khi đổi provider.
 
 ### Thêm LLM Provider
 

@@ -5,6 +5,7 @@ from prompts import BOOKING_SLOT_EXTRACTION_SYSTEM_PROMPT
 from schemas import ConversationSlots, ConversationTurn
 
 from dialogue.context_tools import ExtractedBookingSlots
+from dialogue.context_tools import slot_display
 
 from .base import BookingSlotExtractor
 
@@ -26,8 +27,8 @@ def _user_payload(turn: ConversationTurn) -> dict[str, Any]:
     last_assistant_message = turn.context.last_assistant_message if turn.context else None
     return {
         "current_slots": {
-            "pickup": current_slots.pickup,
-            "destination": current_slots.destination,
+            "pickup": _slot_payload_value(current_slots.pickup),
+            "destination": _slot_payload_value(current_slots.destination),
             "vehicle_type": current_slots.vehicle_type,
         },
         "last_assistant_message": last_assistant_message,
@@ -48,3 +49,8 @@ def _optional_string(value: Any) -> str | None:
     if isinstance(value, str) and value.strip():
         return value.strip()
     return None
+
+
+def _slot_payload_value(value: Any) -> str | None:
+    display = slot_display(value)
+    return display or None

@@ -7,3 +7,4 @@ def load_prompt(filename: str) -> str:
 
 
 BOOKING_SLOT_EXTRACTION_SYSTEM_PROMPT = load_prompt("booking_slot_extraction_system.txt")
+PENDING_LOCATION_REPLY_SYSTEM_PROMPT = load_prompt("pending_location_reply_system.txt")

@@ -4,11 +4,48 @@ from .speech import SpeechText
 
 
 @dataclass
+class LocationCandidate:
+    """Dia diem Vietmap tra ve de nguoi dung chon."""
+
+    ref_id: str
+    name: str
+    display: str
+    address: str | None = None
+
+
+@dataclass
+class BookingLocation:
+    """Dia diem da duoc chot cho booking."""
+
+    ref_id: str
+    name: str
+    display: str
+    address: str | None = None
+
+
+@dataclass
+class PendingLocationResolution:
+    """Danh sach ung vien dang cho nguoi dung chon bang so."""
+
+    field_name: str
+    original_text: str
+    candidates: list[LocationCandidate]
+
+
+@dataclass
+class DeferredLocationResolution:
+    """Dia diem da trich xuat nhung se xu ly sau pending hien tai."""
+
+    field_name: str
+    original_text: str
+
+
+@dataclass
 class ConversationSlots:
     """Thông tin cần thiết cho form đặt xe."""
 
-    pickup: str | None = None
-    destination: str | None = None
+    pickup: BookingLocation | str | None = None
+    destination: BookingLocation | str | None = None
     vehicle_type: str | None = None
 
 
@@ -17,8 +54,8 @@ class MockBooking:
     """Booking mock được tạo sau khi người dùng xác nhận đầy đủ thông tin."""
 
     booking_id: str
-    pickup: str
-    destination: str
+    pickup: BookingLocation | str
+    destination: BookingLocation | str
     vehicle_type: str
     status: str = "mock_confirmed"
 
@@ -29,6 +66,8 @@ class ConversationContext:
 
     session_id: str
     slots: ConversationSlots = field(default_factory=ConversationSlots)
+    pending_location: PendingLocationResolution | None = None
+    deferred_locations: list[DeferredLocationResolution] = field(default_factory=list)
     last_assistant_message: str | None = None
     confirmed: bool = False
     booking: MockBooking | None = None
