@@ -1,3 +1,5 @@
+import unicodedata
+
 from schemas import (
     ConversationContext,
     ConversationReply,
@@ -15,6 +17,7 @@ from .context_tools import (
     slot_display,
     update_booking_context,
 )
+from .change_field_interpreter import ChangeFieldSelectionInterpreter
 from .extractors import BookingSlotExtractor
 from .locations import (
     LocationResolver,
@@ -23,6 +26,7 @@ from .locations import (
 from .location_reply_interpreter import PendingLocationReplyInterpreter
 from .templates import (
     clarify_location_message,
+    confirmation_declined_message,
     confirmed_message,
     confirmation_message,
     invalid_location_choice_message,
@@ -40,23 +44,47 @@ class BookingDialogueAgent:
         slot_extractor: BookingSlotExtractor,
         location_resolver: LocationResolver | None = None,
         pending_location_interpreter: PendingLocationReplyInterpreter | None = None,
+        change_field_interpreter: ChangeFieldSelectionInterpreter | None = None,
     ) -> None:
         self._slot_extractor = slot_extractor
         self._location_resolver = location_resolver
         self._pending_location_interpreter = pending_location_interpreter
+        self._change_field_interpreter = change_field_interpreter
 
     def run(self, turn: ConversationTurn) -> ConversationReply:
         context = copy_context(turn)
-        if context.confirmed:
-            context.confirmed = False
-            context.booking = None
 
         pending_reply = self._handle_pending_location_choice(context, turn)
         if pending_reply:
             return pending_reply
 
+        declined_reopen_field = _requested_declined_confirmation_field_selection(
+            context,
+            turn.message,
+            self._change_field_interpreter,
+        )
+        if declined_reopen_field:
+            setattr(context.slots, declined_reopen_field, None)
+            context.confirmed = False
+            context.booking = None
+            context.pending_location = None
+            context.deferred_locations = []
+            return self._reply_for_current_context(context, ExtractedBookingSlots(), [])
+
         extracted_slots = self._slot_extractor.extract(turn)
         slot_changes = detect_booking_slot_changes(context, extracted_slots)
+        if context.confirmed and slot_changes:
+            context.confirmed = False
+            context.booking = None
+        elif context.confirmed:
+            reopened_field = _requested_confirmed_slot_reopen(turn.message)
+            if reopened_field:
+                setattr(context.slots, reopened_field, None)
+                context.confirmed = False
+                context.booking = None
+                context.pending_location = None
+                context.deferred_locations = []
+
         location_reply = self._resolve_extracted_locations(context, extracted_slots)
         if location_reply:
             return location_reply
@@ -72,6 +100,34 @@ class BookingDialogueAgent:
     ) -> ConversationReply:
         missing_fields = get_missing_booking_fields(context)
         update_changes = [(change.field_name, change.new_value) for change in slot_changes]
+
+        if not missing_fields and extracted_slots.rejects_confirmation:
+            context.confirmed = False
+            context.booking = None
+            assistant_message = confirmation_declined_message()
+            context.last_assistant_message = assistant_message
+            return ConversationReply(
+                session_id=context.session_id,
+                assistant_message=assistant_message,
+                context=context,
+                missing_fields=[],
+                reply_type="confirmation_declined",
+                tts_text=assistant_message,
+            )
+
+        if not missing_fields and context.confirmed and context.booking:
+            assistant_message = confirmed_message(context.booking)
+            context.last_assistant_message = assistant_message
+            return ConversationReply(
+                session_id=context.session_id,
+                assistant_message=assistant_message,
+                context=context,
+                missing_fields=[],
+                reply_type="booking_confirmed",
+                tts_text=assistant_message,
+                ready_for_confirmation=True,
+                confirmed=True,
+            )
 
         if not missing_fields and extracted_slots.wants_confirmation:
             context = confirm_booking(context)
@@ -140,7 +196,7 @@ class BookingDialogueAgent:
                 selected_index = interpreted_reply.selected_index
             elif interpreted_reply.action == "refine":
                 refined_text = interpreted_reply.refined_text
-        if selected_index is None:
+        if selected_index is None or not 0 <= selected_index < len(pending_location.candidates):
             if refined_text:
                 context.pending_location = None
                 reply = self._resolve_location_text(
@@ -221,15 +277,24 @@ class BookingDialogueAgent:
         if not self._location_resolver or not context.deferred_locations:
             return None
 
-        deferred_location = context.deferred_locations.pop(0)
-        reply = self._resolve_location_text(
-            context,
-            deferred_location.field_name,
-            deferred_location.original_text,
-        )
-        if reply:
-            return reply
-        return self._resolve_next_deferred_location(context)
+        while context.deferred_locations:
+            deferred_location = context.deferred_locations.pop(0)
+            if not _should_resolve_queued_location(
+                context,
+                deferred_location.field_name,
+                deferred_location.original_text,
+            ):
+                continue
+
+            reply = self._resolve_location_text(
+                context,
+                deferred_location.field_name,
+                deferred_location.original_text,
+            )
+            if reply:
+                return reply
+
+        return None
 
     def _resolve_location_text(
         self,
@@ -290,6 +355,9 @@ class BookingDialogueAgent:
             original_text = getattr(extracted_slots, field_name)
             if not original_text:
                 continue
+            if not _should_resolve_queued_location(context, field_name, original_text):
+                object.__setattr__(extracted_slots, field_name, None)
+                continue
 
             context.deferred_locations.append(
                 DeferredLocationResolution(
@@ -312,4 +380,77 @@ def _is_current_location_value(
 
 
 def _normalize_location_text(value: str) -> str:
-    return " ".join(value.casefold().split())
+    without_marks = "".join(
+        character
+        for character in unicodedata.normalize("NFD", value.casefold())
+        if unicodedata.category(character) != "Mn"
+    )
+    without_marks = without_marks.replace("đ", "d").replace("Ä‘", "d")
+    return " ".join(without_marks.split())
+
+
+def _should_resolve_queued_location(
+    context: ConversationContext,
+    field_name: str,
+    original_text: str,
+) -> bool:
+    if not original_text:
+        return False
+    if getattr(context.slots, field_name):
+        return False
+    return not _is_current_location_value(context, field_name, original_text)
+
+
+def _requested_confirmed_slot_reopen(message: str) -> str | None:
+    text = _normalize_location_text(message)
+    wants_change = any(keyword in text for keyword in ["doi", "sua", "cap nhat", "huy"])
+    if not wants_change:
+        return None
+
+    if any(
+        keyword in text
+        for keyword in [
+            "diem don",
+            "dia diem don",
+            "noi don",
+            "cho don",
+            "pickup",
+        ]
+    ):
+        return "pickup"
+    if any(
+        keyword in text
+        for keyword in [
+            "diem den",
+            "dia diem den",
+            "noi den",
+            "destination",
+        ]
+    ):
+        return "destination"
+    if any(keyword in text for keyword in ["loai xe", "kieu xe", "vehicle"]):
+        return "vehicle_type"
+
+    return None
+
+
+def _requested_declined_confirmation_field_selection(
+    context: ConversationContext,
+    message: str,
+    interpreter: ChangeFieldSelectionInterpreter | None,
+) -> str | None:
+    if not _is_change_selection_prompt(context.last_assistant_message):
+        return None
+    if not interpreter:
+        return None
+    interpreted_reply = interpreter.interpret(message)
+    if interpreted_reply.action == "select_field":
+        return interpreted_reply.field_name
+    return None
+
+
+def _is_change_selection_prompt(message: str | None) -> bool:
+    if not message:
+        return False
+    text = _normalize_location_text(message)
+    return "muon thay doi thong tin nao" in text

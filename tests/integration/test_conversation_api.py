@@ -44,6 +44,21 @@ class FakeSpeechToTextService:
         )
 
 
+class FakeTextToSpeechService:
+    def synthesize(self, speech_text: SpeechText) -> SpeechAudio:
+        return SpeechAudio(
+            session_id=speech_text.session_id,
+            audio_base64="ZmFrZS1hdWRpbw==",
+            mime_type="audio/mpeg",
+            language=speech_text.language,
+        )
+
+
+class FailingTextToSpeechService:
+    def synthesize(self, speech_text: SpeechText) -> SpeechAudio:
+        raise RuntimeError("tts unavailable")
+
+
 class FakeConfirmedBookingDialogueService:
     def handle_turn(self, turn: ConversationTurn) -> ConversationReply:
         booking = MockBooking(
@@ -75,7 +90,45 @@ class FakeConfirmedBookingDialogueService:
         )
 
 
+def patch_fake_tts(monkeypatch) -> None:
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_text_to_speech_service",
+        lambda: FakeTextToSpeechService(),
+    )
+
+
+def test_conversation_chat_endpoint_keeps_text_when_tts_fails(monkeypatch) -> None:
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_text_to_speech_service",
+        lambda: FailingTextToSpeechService(),
+    )
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_booking_dialogue_service",
+        lambda: FakeBookingDialogueService(),
+    )
+    client = TestClient(app)
+
+    response = client.post(
+        "/conversation/chat",
+        json={
+            "session_id": "session-1",
+            "message": "Tôi muốn đặt xe từ VinUni đến Bệnh viện Bạch Mai bằng xe 4 chỗ",
+            "context": None,
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["assistant_message"]
+    assert data["tts_text"] == data["assistant_message"]
+    assert data["tts_audio"] is None
+
+
 def test_conversation_chat_endpoint_updates_booking_context(monkeypatch) -> None:
+    patch_fake_tts(monkeypatch)
     monkeypatch.setattr(
         conversation_routes,
         "create_booking_dialogue_service",
@@ -103,11 +156,19 @@ def test_conversation_chat_endpoint_updates_booking_context(monkeypatch) -> None
     assert data["reply_type"] == "confirm_booking_details"
     assert data["audio_key"] is None
     assert data["tts_text"] == data["assistant_message"]
+    assert data["tts_audio"] == {
+        "session_id": "session-1",
+        "audio_base64": "ZmFrZS1hdWRpbw==",
+        "audio_path": None,
+        "mime_type": "audio/mpeg",
+        "language": "vi",
+    }
     assert data["ready_for_confirmation"] is True
     assert data["confirmed"] is False
 
 
 def test_conversation_voice_endpoint_transcribes_then_updates_context(monkeypatch) -> None:
+    patch_fake_tts(monkeypatch)
     monkeypatch.setattr(
         conversation_routes,
         "create_speech_to_text_service",
@@ -150,9 +211,17 @@ def test_conversation_voice_endpoint_transcribes_then_updates_context(monkeypatc
     }
     assert data["conversation_reply"]["context"]["booking"] is None
     assert data["conversation_reply"]["reply_type"] == "confirm_booking_details"
+    assert data["conversation_reply"]["tts_audio"] == {
+        "session_id": "session-voice-1",
+        "audio_base64": "ZmFrZS1hdWRpbw==",
+        "audio_path": None,
+        "mime_type": "audio/mpeg",
+        "language": "vi",
+    }
 
 
 def test_conversation_chat_endpoint_returns_booking_after_confirmation(monkeypatch) -> None:
+    patch_fake_tts(monkeypatch)
     monkeypatch.setattr(
         conversation_routes,
         "create_booking_dialogue_service",
@@ -193,6 +262,7 @@ def test_conversation_chat_endpoint_returns_booking_after_confirmation(monkeypat
 
 
 def test_conversation_voice_endpoint_returns_booking_after_confirmation(monkeypatch) -> None:
+    patch_fake_tts(monkeypatch)
     monkeypatch.setattr(
         conversation_routes,
         "create_speech_to_text_service",

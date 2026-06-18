@@ -51,6 +51,7 @@ class LLMPendingLocationReplyInterpreter:
 def _candidate_payload(index: int, candidate: LocationCandidate) -> dict[str, object]:
     return {
         "index": index,
+        "display_number": index + 1,
         "name": candidate.name,
         "display": candidate.display,
         "address": candidate.address,
@@ -60,7 +61,12 @@ def _candidate_payload(index: int, candidate: LocationCandidate) -> dict[str, ob
 def _reply_from_data(data: dict[str, Any], candidate_count: int) -> PendingLocationReply:
     action = data.get("action")
     if action == "select":
-        selected_index = _optional_index(data.get("selected_index"), candidate_count)
+        selected_index = _optional_display_number(
+            data.get("selected_number"),
+            candidate_count,
+        )
+        if selected_index is None:
+            selected_index = _optional_index(data.get("selected_index"), candidate_count)
         if selected_index is not None:
             return PendingLocationReply(action="select", selected_index=selected_index)
     if action == "refine":
@@ -68,6 +74,15 @@ def _reply_from_data(data: dict[str, Any], candidate_count: int) -> PendingLocat
         if refined_text:
             return PendingLocationReply(action="refine", refined_text=refined_text)
     return PendingLocationReply(action="unknown")
+
+
+def _optional_display_number(value: Any, candidate_count: int) -> int | None:
+    if not isinstance(value, int):
+        return None
+    selected_index = value - 1
+    if 0 <= selected_index < candidate_count:
+        return selected_index
+    return None
 
 
 def _optional_index(value: Any, candidate_count: int) -> int | None:

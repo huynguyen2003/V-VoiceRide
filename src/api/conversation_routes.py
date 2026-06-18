@@ -1,12 +1,21 @@
 from dataclasses import asdict
+import logging
 
 from fastapi import APIRouter, HTTPException
 
 from dialogue import create_booking_dialogue_service
-from schemas import ConversationTurn, SpeechAudio, VoiceConversationReply, VoiceConversationTurn
-from speech import create_speech_to_text_service
+from schemas import (
+    ConversationReply,
+    ConversationTurn,
+    SpeechAudio,
+    SpeechText,
+    VoiceConversationReply,
+    VoiceConversationTurn,
+)
+from speech import create_speech_to_text_service, create_text_to_speech_service
 
 router = APIRouter(prefix="/conversation", tags=["conversation"])
+logger = logging.getLogger(__name__)
 
 
 @router.post("/chat")
@@ -16,6 +25,7 @@ def chat(turn: ConversationTurn) -> dict[str, object]:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+    _attach_tts_audio(reply)
     return asdict(reply)
 
 
@@ -41,9 +51,28 @@ def voice(turn: VoiceConversationTurn) -> dict[str, object]:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
+    _attach_tts_audio(conversation_reply)
     return asdict(
         VoiceConversationReply(
             speech_text=speech_text,
             conversation_reply=conversation_reply,
         )
     )
+
+
+def _attach_tts_audio(reply: ConversationReply) -> None:
+    if not reply.tts_text:
+        return
+
+    try:
+        reply.tts_audio = create_text_to_speech_service().synthesize(
+            SpeechText(
+                session_id=reply.session_id,
+                text=reply.tts_text,
+                language="vi",
+                speaker="assistant",
+            )
+        )
+    except Exception:
+        reply.tts_audio = None
+        logger.warning("TTS synthesis failed for conversation reply.", exc_info=True)

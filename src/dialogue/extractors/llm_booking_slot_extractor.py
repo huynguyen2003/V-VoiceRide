@@ -42,6 +42,7 @@ def _extraction_from_data(data: dict[str, Any]) -> ExtractedBookingSlots:
         destination=_optional_string(data.get("destination")),
         vehicle_type=_optional_string(data.get("vehicle_type")),
         wants_confirmation=bool(data.get("wants_confirmation")),
+        rejects_confirmation=bool(data.get("rejects_confirmation")),
     )
 
 
