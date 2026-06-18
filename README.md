@@ -81,6 +81,14 @@ Nếu `python --version` không hiện `Python 3.11.x`, hãy xóa `.venv` hiện
 
 Các endpoint dự kiến sẽ được xác định sau khi backend được xây dựng, ví dụ cho dialogue, booking mock, authentication và admin dashboard.
 
+## Demo Video
+
+Status: Available on Google Drive.
+
+Video link: [V-VoiceRide demo video](https://drive.google.com/file/d/1HJPkD4OYThkyynwcHL69hyj8o6D4jPbD/view?usp=drive_link)
+
+The demo video should be about 3 minutes and show the end-to-end user flow: voice/text input, transcript, LLM dialogue, location clarification, final confirmation, and mock booking creation. The Google Drive sharing setting must be `Anyone with the link can view` before submission.
+
 ## Deliverables Checklist
 
 - [ ] Source Code
@@ -91,7 +99,7 @@ Các endpoint dự kiến sẽ được xác định sau khi backend được x�
 - [x] GitHub setup notes (`docs/github-setup.md`)
 - [x] Project Package (`AI20K244_VoiceRide_Project_Package.md`)
 - [ ] Live URL / Deploy
-- [ ] Video Demo
+- [x] Video Demo
 - [ ] Pitch Deck (`presentation/`)
 - [x] Weekly Journal (`JOURNAL.md`)
 - [x] Worklog (`WORKLOG.md`)

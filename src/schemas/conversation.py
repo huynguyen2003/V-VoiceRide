@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 
-from .speech import SpeechText
+from .speech import SpeechAudio, SpeechText
 
 
 @dataclass
@@ -93,6 +93,7 @@ class ConversationReply:
     reply_type: str
     audio_key: str | None = None
     tts_text: str | None = None
+    tts_audio: SpeechAudio | None = None
     ready_for_confirmation: bool = False
     confirmed: bool = False
 

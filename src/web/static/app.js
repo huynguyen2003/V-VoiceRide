@@ -1,9 +1,15 @@
 const recordButton = document.querySelector("#recordButton");
 const statusText = document.querySelector("#status");
+const latestTranscript = document.querySelector("#latestTranscript");
 const chatForm = document.querySelector("#chatForm");
 const chatInput = document.querySelector("#chatInput");
 const chatLog = document.querySelector("#chatLog");
 const formState = document.querySelector("#formState");
+const pickupValue = document.querySelector("#pickupValue");
+const destinationValue = document.querySelector("#destinationValue");
+const vehicleValue = document.querySelector("#vehicleValue");
+const confirmedValue = document.querySelector("#confirmedValue");
+const bookingState = document.querySelector("#bookingState");
 
 let mediaRecorder;
 let recordedChunks = [];
@@ -12,6 +18,83 @@ const currentSessionId = crypto.randomUUID();
 
 function setStatus(message) {
   statusText.textContent = message;
+}
+
+function slotDisplay(value) {
+  if (!value) {
+    return "Chưa có";
+  }
+  if (typeof value === "string") {
+    return value;
+  }
+  return value.display || value.name || "Chưa có";
+}
+
+function renderTranscript(text) {
+  latestTranscript.textContent = text || "Chưa có transcript.";
+}
+
+function renderTripState(context) {
+  const slots = context?.slots || {};
+  pickupValue.textContent = slotDisplay(slots.pickup);
+  destinationValue.textContent = slotDisplay(slots.destination);
+  vehicleValue.textContent = slotDisplay(slots.vehicle_type);
+  confirmedValue.textContent = context?.confirmed ? "Đã xác nhận" : "Chưa xác nhận";
+  confirmedValue.className = context?.confirmed ? "state-confirmed" : "";
+}
+
+function renderBooking(context) {
+  const booking = context?.booking;
+  if (!booking) {
+    bookingState.className = "empty-state";
+    bookingState.replaceChildren();
+    bookingState.textContent =
+      "Chưa tạo booking. Booking chỉ được tạo sau khi người dùng xác nhận rõ ràng.";
+    return;
+  }
+
+  bookingState.className = "booking-details";
+  const bookingId = document.createElement("div");
+  bookingId.className = "booking-id";
+  bookingId.textContent = booking.booking_id;
+
+  const details = document.createElement("dl");
+  [
+    ["Điểm đón", slotDisplay(booking.pickup)],
+    ["Điểm đến", slotDisplay(booking.destination)],
+    ["Loại xe", booking.vehicle_type || "Chưa có"],
+    ["Trạng thái", booking.status || "mock_confirmed"],
+  ].forEach(([label, value]) => {
+    const row = document.createElement("div");
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    term.textContent = label;
+    description.textContent = value;
+    row.append(term, description);
+    details.append(row);
+  });
+
+  bookingState.replaceChildren(bookingId, details);
+}
+
+function renderDebugState(context) {
+  formState.textContent = JSON.stringify(
+    {
+      pickup: context?.slots?.pickup ?? null,
+      destination: context?.slots?.destination ?? null,
+      vehicle_type: context?.slots?.vehicle_type ?? null,
+      confirmed: context?.confirmed ?? false,
+      booking: context?.booking ?? null,
+    },
+    null,
+    2,
+  );
+}
+
+function renderContext(context) {
+  renderTripState(context);
+  renderBooking(context);
+  renderDebugState(context);
 }
 
 function getSupportedAudioMimeType() {
@@ -52,6 +135,54 @@ async function postJson(url, body) {
   return data;
 }
 
+function audioUrlFromBase64(audioBase64, mimeType) {
+  const binary = atob(audioBase64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+
+  const blob = new Blob([bytes], { type: mimeType || "audio/mpeg" });
+  return URL.createObjectURL(blob);
+}
+
+async function playAudioUrl(audioUrl) {
+  const audio = new Audio(audioUrl);
+  await audio.play();
+}
+
+function attachReplayButton(messageElement, reply) {
+  const ttsAudio = reply.tts_audio;
+  if (!ttsAudio?.audio_base64) {
+    return;
+  }
+
+  let audioUrl;
+  try {
+    audioUrl = audioUrlFromBase64(ttsAudio.audio_base64, ttsAudio.mime_type);
+  } catch (error) {
+    setStatus(`Khong doc duoc audio TTS: ${error.message}`);
+    return;
+  }
+
+  const replayButton = document.createElement("button");
+  replayButton.type = "button";
+  replayButton.className = "replay-button";
+  replayButton.textContent = "Nghe lại";
+  replayButton.addEventListener("click", async () => {
+    try {
+      await playAudioUrl(audioUrl);
+    } catch (error) {
+      setStatus(`Khong phat duoc audio TTS: ${error.message}`);
+    }
+  });
+  messageElement.append(replayButton);
+
+  playAudioUrl(audioUrl).catch(() => {
+    setStatus("Trinh duyet da chan tu dong phat audio. Bam Nghe lai de nghe cau tra loi.");
+  });
+}
+
 async function startRecording() {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
   const mimeType = getSupportedAudioMimeType();
@@ -71,12 +202,14 @@ async function startRecording() {
 
   mediaRecorder.start();
   recordButton.textContent = "Dừng ghi âm";
+  recordButton.classList.add("recording");
   setStatus("Đang ghi âm...");
 }
 
 async function stopRecording() {
   mediaRecorder.stop();
   recordButton.disabled = true;
+  recordButton.classList.remove("recording");
   recordButton.textContent = "Đang xử lý...";
   setStatus("Đang chuyển giọng nói thành văn bản và gửi vào chatbot...");
 }
@@ -100,13 +233,11 @@ async function transcribeRecording() {
     const speechText = result.speech_text;
     const conversationReply = result.conversation_reply;
     if (speechText.text) {
+      renderTranscript(speechText.text);
       appendChatMessage("user", speechText.text);
       conversationContext = conversationReply.context;
-      appendChatMessage("assistant", conversationReply.assistant_message);
-      if (conversationReply.audio_key) {
-        appendChatMessage("assistant", `Audio thu sẵn: ${conversationReply.audio_key}`);
-      }
-      renderFormState(conversationContext);
+      appendConversationReply(conversationReply);
+      renderContext(conversationContext);
 
       const provider = speechText.provider ? ` bằng ${speechText.provider}` : "";
       const latency = speechText.latency_ms != null ? ` trong ${speechText.latency_ms}ms` : "";
@@ -118,31 +249,35 @@ async function transcribeRecording() {
     setStatus(error.message);
   } finally {
     recordButton.disabled = false;
+    recordButton.classList.remove("recording");
     recordButton.textContent = "Bắt đầu ghi âm";
     mediaRecorder = undefined;
   }
 }
 
 function appendChatMessage(role, text) {
-  const message = document.createElement("p");
+  const message = document.createElement("div");
   message.className = `chat-message ${role}`;
-  message.textContent = `${role === "user" ? "Bạn" : "Bot"}: ${text}`;
+
+  const label = document.createElement("span");
+  label.className = "chat-label";
+  label.textContent = role === "user" ? "Bạn" : "Bot";
+
+  const content = document.createElement("p");
+  content.textContent = text;
+
+  message.append(label, content);
   chatLog.append(message);
   chatLog.scrollTop = chatLog.scrollHeight;
+  return message;
 }
 
-function renderFormState(context) {
-  formState.textContent = JSON.stringify(
-    {
-      pickup: context.slots.pickup,
-      destination: context.slots.destination,
-      vehicle_type: context.slots.vehicle_type,
-      confirmed: context.confirmed,
-      booking: context.booking,
-    },
-    null,
-    2,
-  );
+function appendConversationReply(reply) {
+  const messageElement = appendChatMessage("assistant", reply.assistant_message);
+  attachReplayButton(messageElement, reply);
+  if (reply.audio_key) {
+    appendChatMessage("assistant", `Audio thu sẵn: ${reply.audio_key}`);
+  }
 }
 
 async function sendChatMessage(message) {
@@ -154,11 +289,8 @@ async function sendChatMessage(message) {
   });
 
   conversationContext = result.context;
-  appendChatMessage("assistant", result.assistant_message);
-  if (result.audio_key) {
-    appendChatMessage("assistant", `Audio thu sẵn: ${result.audio_key}`);
-  }
-  renderFormState(conversationContext);
+  appendConversationReply(result);
+  renderContext(conversationContext);
 }
 
 recordButton.addEventListener("click", async () => {
@@ -192,3 +324,6 @@ chatForm.addEventListener("submit", async (event) => {
     chatInput.focus();
   }
 });
+
+renderTranscript("");
+renderContext(null);

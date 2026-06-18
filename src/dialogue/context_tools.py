@@ -21,6 +21,7 @@ class ExtractedBookingSlots:
     destination: str | None = None
     vehicle_type: str | None = None
     wants_confirmation: bool = False
+    rejects_confirmation: bool = False
 
 
 @dataclass(frozen=True)

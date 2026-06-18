@@ -107,6 +107,13 @@ def confirmation_message(slots: ConversationSlots) -> str:
     )
 
 
+def confirmation_declined_message() -> str:
+    return (
+        "B\u1ea1n mu\u1ed1n thay \u0111\u1ed5i th\u00f4ng tin n\u00e0o: "
+        "\u0111i\u1ec3m \u0111\u00f3n, \u0111i\u1ec3m \u0111\u1ebfn hay lo\u1ea1i xe?"
+    )
+
+
 def confirmed_message(booking: MockBooking) -> str:
     return (
         "Booking mock \u0111\u00e3 \u0111\u01b0\u1ee3c t\u1ea1o. "

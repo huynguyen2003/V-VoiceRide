@@ -3,33 +3,98 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>V-VoiceRide Voice Booking</title>
+    <title>V-VoiceRide Demo</title>
     <link rel="stylesheet" href="/static/styles.css" />
-    <script src="/static/app.js?v=voice-booking-2" defer></script>
+    <script src="/static/app.js?v=demo-ui-2" defer></script>
   </head>
   <body>
-    <main>
-      <h1>V-VoiceRide Voice Booking</h1>
-
-      <section class="booking-panel">
-        <div class="panel-header">
-          <div>
-            <h2>Đặt xe bằng giọng nói</h2>
-            <p>Nói yêu cầu đặt xe, hệ thống sẽ tự chuyển thành tin nhắn và hỏi lại khi thiếu thông tin.</p>
-          </div>
-          <button id="recordButton" type="button">Bắt đầu ghi âm</button>
+    <main class="app-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">MVP voice booking</p>
+          <h1>V-VoiceRide</h1>
+          <p class="hero-copy">
+            Đặt xe mô phỏng bằng giọng nói tiếng Việt. Nói yêu cầu, hệ thống chuyển
+            thành transcript, hỏi lại khi thiếu thông tin và chỉ tạo booking sau xác nhận.
+          </p>
         </div>
-        <p id="status"></p>
-        <div id="chatLog" aria-live="polite"></div>
-        <form id="chatForm">
-          <input
-            id="chatInput"
-            autocomplete="off"
-            placeholder="Hoặc nhập tay: Tôi muốn đặt xe từ VinUni đến Bệnh viện Bạch Mai"
-            type="text"
-          />
-          <button type="submit">Gửi</button>
-        </form>
+        <div class="hero-badge">
+          <span class="badge-dot"></span>
+          Demo local
+        </div>
+      </header>
+
+      <div class="main-grid">
+        <section class="card chat-card" aria-labelledby="chatTitle">
+          <div class="card-heading">
+            <div>
+              <p class="section-kicker">Conversation</p>
+              <h2 id="chatTitle">Chat đặt xe</h2>
+            </div>
+          </div>
+          <div class="chat-status-panel">
+            <p id="status" class="status-text">Sẵn sàng ghi âm hoặc nhập tin nhắn.</p>
+            <div class="transcript-box">
+              <span>Transcript gần nhất</span>
+              <p id="latestTranscript">Chưa có transcript.</p>
+            </div>
+          </div>
+          <div id="chatLog" aria-live="polite"></div>
+          <form id="chatForm" class="chat-form">
+            <input
+              id="chatInput"
+              autocomplete="off"
+              placeholder="Ví dụ: Tôi muốn đặt xe từ Mỹ Đình đến Bạch Mai bằng xe máy"
+              type="text"
+            />
+            <button class="primary-button" type="submit">Gửi</button>
+            <button id="recordButton" class="primary-button record-button" type="button">
+              Bắt đầu ghi âm
+            </button>
+          </form>
+        </section>
+
+        <aside class="side-column">
+          <section class="card state-card" aria-labelledby="stateTitle">
+            <p class="section-kicker">Trip state</p>
+            <h2 id="stateTitle">Thông tin chuyến đi</h2>
+            <dl class="state-list">
+              <div>
+                <dt>Điểm đón</dt>
+                <dd id="pickupValue">Chưa có</dd>
+              </div>
+              <div>
+                <dt>Điểm đến</dt>
+                <dd id="destinationValue">Chưa có</dd>
+              </div>
+              <div>
+                <dt>Loại xe</dt>
+                <dd id="vehicleValue">Chưa có</dd>
+              </div>
+              <div>
+                <dt>Xác nhận</dt>
+                <dd id="confirmedValue">Chưa xác nhận</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="card booking-card" aria-labelledby="bookingTitle">
+            <p class="section-kicker">Mock booking</p>
+            <h2 id="bookingTitle">Trạng thái booking</h2>
+            <div id="bookingState" class="empty-state">
+              Chưa tạo booking. Booking chỉ được tạo sau khi người dùng xác nhận rõ ràng.
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <section class="card debug-card" aria-labelledby="debugTitle">
+        <div class="card-heading">
+          <div>
+            <p class="section-kicker">Debug</p>
+            <h2 id="debugTitle">Context JSON</h2>
+          </div>
+        </div>
         <pre id="formState"></pre>
       </section>
     </main>

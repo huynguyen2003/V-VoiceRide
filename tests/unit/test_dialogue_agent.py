@@ -1,4 +1,8 @@
-from dialogue import BookingDialogueAgent, BookingSlotExtractor
+from dialogue import (
+    BookingDialogueAgent,
+    BookingSlotExtractor,
+    ChangeFieldSelectionReply,
+)
 from dialogue.location_reply_interpreter import PendingLocationReply
 from schemas import (
     BookingLocation,
@@ -32,6 +36,14 @@ class FakePendingLocationReplyInterpreter:
         self._reply = reply
 
     def interpret(self, user_message, pending_location):
+        return self._reply
+
+
+class FakeChangeFieldSelectionInterpreter:
+    def __init__(self, reply: ChangeFieldSelectionReply) -> None:
+        self._reply = reply
+
+    def interpret(self, user_message: str) -> ChangeFieldSelectionReply:
         return self._reply
 
 
@@ -395,6 +407,136 @@ def test_agent_accepts_existing_candidate_name_from_pending_reply_interpreter() 
     assert reply.context.slots.destination.name == "VinUniversity"
 
 
+def test_agent_selects_first_user_facing_destination_number() -> None:
+    from schemas import PendingLocationResolution
+
+    context = ConversationContext(
+        session_id="session-1",
+        pending_location=PendingLocationResolution(
+            field_name="destination",
+            original_text="Bạch Mai",
+            candidates=[
+                candidate("Phường Bạch Mai"),
+                candidate("Benson Bạch Mai"),
+            ],
+        ),
+    )
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots()),
+        FakeLocationResolver({}),
+        FakePendingLocationReplyInterpreter(PendingLocationReply(action="select", selected_index=0)),
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="1",
+            context=context,
+        )
+    )
+
+    assert reply.context.pending_location is None
+    assert reply.context.slots.destination is not None
+    assert reply.context.slots.destination.name == "Phường Bạch Mai"
+    assert reply.missing_fields == ["pickup", "vehicle_type"]
+
+
+def test_agent_refines_pending_pickup_without_reclarifying_existing_destination() -> None:
+    from schemas import DeferredLocationResolution, PendingLocationResolution
+
+    destination = BookingLocation(
+        ref_id="destination-1",
+        name="Benson Bạch Mai",
+        display="Benson Bạch Mai Bạch Mai, Phường Bạch Mai, Thành phố Hà Nội",
+        address="Bạch Mai, Phường Bạch Mai, Thành phố Hà Nội",
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(destination=destination),
+        pending_location=PendingLocationResolution(
+            field_name="pickup",
+            original_text="Mỹ Đình",
+            candidates=[
+                candidate("1 Mỹ Đình"),
+                candidate("125a Mỹ Đình"),
+            ],
+        ),
+        deferred_locations=[
+            DeferredLocationResolution(
+                field_name="destination",
+                original_text=destination.display,
+            )
+        ],
+    )
+    pickup_text = "Mỹ Đình Mỹ Đình, Phường Từ Liêm, Thành phố Hà Nội"
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots()),
+        FakeLocationResolver({pickup_text: [candidate("1 Mỹ Đình Mỹ Đình")]}),
+        FakePendingLocationReplyInterpreter(
+            PendingLocationReply(action="refine", refined_text=pickup_text)
+        ),
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message=pickup_text,
+            context=context,
+        )
+    )
+
+    assert reply.context.pending_location is None
+    assert reply.context.deferred_locations == []
+    assert reply.context.slots.pickup is not None
+    assert reply.context.slots.pickup.name == "1 Mỹ Đình Mỹ Đình"
+    assert reply.context.slots.destination == destination
+    assert reply.reply_type == "ask_missing_field"
+    assert reply.missing_fields == ["vehicle_type"]
+
+
+def test_agent_ignores_extractor_echo_of_current_destination_while_clarifying_pickup() -> None:
+    destination = BookingLocation(
+        ref_id="destination-1",
+        name="Benson Bạch Mai",
+        display="Benson Bạch Mai Bạch Mai, Phường Bạch Mai, Thành phố Hà Nội",
+        address="Bạch Mai, Phường Bạch Mai, Thành phố Hà Nội",
+    )
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(
+            ExtractedBookingSlots(
+                pickup="Mỹ Đình",
+                destination=destination.display,
+            )
+        ),
+        FakeLocationResolver(
+            {
+                "Mỹ Đình": [
+                    candidate("1 Mỹ Đình"),
+                    candidate("125a Mỹ Đình"),
+                ]
+            }
+        ),
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(destination=destination),
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="Mỹ Đình",
+            context=context,
+        )
+    )
+
+    assert reply.reply_type == "clarify_location"
+    assert reply.context.pending_location is not None
+    assert reply.context.pending_location.field_name == "pickup"
+    assert reply.context.deferred_locations == []
+    assert reply.context.slots.destination == destination
+
+
 def test_agent_confirms_booking() -> None:
     agent = BookingDialogueAgent(
         FakeSlotExtractor(ExtractedBookingSlots(wants_confirmation=True))
@@ -432,6 +574,314 @@ def test_agent_confirms_booking() -> None:
     assert "Booking mock đã được tạo." in reply.assistant_message
     assert "Mã booking: BK-" in reply.assistant_message
     assert "Trạng thái: mock_confirmed." in reply.assistant_message
+
+
+def test_agent_handles_declined_confirmation_without_repeating_confirmation() -> None:
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots(rejects_confirmation=True))
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="Hải Sản Tươi Sạch Hà Tĩnh",
+            destination="1 Mỹ Đình Mỹ Đình",
+            vehicle_type="máy bay",
+        ),
+        last_assistant_message=(
+            "Bạn muốn đặt máy bay từ Hải Sản Tươi Sạch Hà Tĩnh đến 1 Mỹ Đình Mỹ Đình. "
+            "Bạn xác nhận đặt xe chứ?"
+        ),
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="không",
+            context=context,
+        )
+    )
+
+    assert reply.context.booking is None
+    assert reply.context.confirmed is False
+    assert reply.confirmed is False
+    assert reply.ready_for_confirmation is False
+    assert reply.reply_type == "confirmation_declined"
+    assert reply.missing_fields == []
+    assert reply.assistant_message == (
+        "Bạn muốn thay đổi thông tin nào: điểm đón, điểm đến hay loại xe?"
+    )
+    assert "Bạn xác nhận đặt xe chứ?" not in reply.assistant_message
+
+
+def test_agent_reopens_destination_after_declined_confirmation_prompt() -> None:
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots(destination="1 Mỹ Đình Mỹ Đình")),
+        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
+            ChangeFieldSelectionReply(action="select_field", field_name="destination")
+        ),
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="Hải Sản Tươi Sạch Hà Tĩnh",
+            destination="1 Mỹ Đình Mỹ Đình",
+            vehicle_type="máy bay",
+        ),
+        last_assistant_message="Ban muon thay doi thong tin nao: diem don, diem den hay loai xe?",
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="diem den",
+            context=context,
+        )
+    )
+
+    assert reply.context.slots.pickup == "Hải Sản Tươi Sạch Hà Tĩnh"
+    assert reply.context.slots.destination is None
+    assert reply.context.slots.vehicle_type == "máy bay"
+    assert reply.reply_type == "ask_missing_field"
+    assert reply.audio_key == "ask_destination"
+    assert reply.missing_fields == ["destination"]
+
+
+def test_agent_reopens_destination_after_declined_confirmation_change_command() -> None:
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots(destination="1 Mỹ Đình Mỹ Đình")),
+        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
+            ChangeFieldSelectionReply(action="select_field", field_name="destination")
+        ),
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="Hải Sản Tươi Sạch Hà Tĩnh",
+            destination="1 Mỹ Đình Mỹ Đình",
+            vehicle_type="máy bay",
+        ),
+        last_assistant_message="Ban muon thay doi thong tin nao: diem don, diem den hay loai xe?",
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="doi diem den",
+            context=context,
+        )
+    )
+
+    assert reply.context.slots.pickup == "Hải Sản Tươi Sạch Hà Tĩnh"
+    assert reply.context.slots.destination is None
+    assert reply.context.slots.vehicle_type == "máy bay"
+    assert reply.reply_type == "ask_missing_field"
+    assert reply.audio_key == "ask_destination"
+    assert reply.missing_fields == ["destination"]
+
+
+def test_agent_reopens_pickup_after_declined_confirmation_prompt() -> None:
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots(pickup="Hải Sản Tươi Sạch Hà Tĩnh")),
+        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
+            ChangeFieldSelectionReply(action="select_field", field_name="pickup")
+        ),
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="Hải Sản Tươi Sạch Hà Tĩnh",
+            destination="1 Mỹ Đình Mỹ Đình",
+            vehicle_type="máy bay",
+        ),
+        last_assistant_message="Ban muon thay doi thong tin nao: diem don, diem den hay loai xe?",
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="diem don",
+            context=context,
+        )
+    )
+
+    assert reply.context.slots.pickup is None
+    assert reply.context.slots.destination == "1 Mỹ Đình Mỹ Đình"
+    assert reply.context.slots.vehicle_type == "máy bay"
+    assert reply.reply_type == "ask_missing_field"
+    assert reply.audio_key == "ask_pickup"
+    assert reply.missing_fields == ["pickup"]
+
+
+def test_agent_reopens_vehicle_type_after_declined_confirmation_prompt() -> None:
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots(vehicle_type="máy bay")),
+        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
+            ChangeFieldSelectionReply(action="select_field", field_name="vehicle_type")
+        ),
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="Hải Sản Tươi Sạch Hà Tĩnh",
+            destination="1 Mỹ Đình Mỹ Đình",
+            vehicle_type="máy bay",
+        ),
+        last_assistant_message="Ban muon thay doi thong tin nao: diem don, diem den hay loai xe?",
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="loai xe",
+            context=context,
+        )
+    )
+
+    assert reply.context.slots.pickup == "Hải Sản Tươi Sạch Hà Tĩnh"
+    assert reply.context.slots.destination == "1 Mỹ Đình Mỹ Đình"
+    assert reply.context.slots.vehicle_type is None
+    assert reply.reply_type == "ask_missing_field"
+    assert reply.audio_key == "ask_vehicle_type"
+    assert reply.missing_fields == ["vehicle_type"]
+
+
+def test_agent_reopens_vehicle_type_for_short_vehicle_reply_after_decline() -> None:
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots(vehicle_type="máy bay")),
+        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
+            ChangeFieldSelectionReply(action="select_field", field_name="vehicle_type")
+        ),
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="Yamaha Hà Nội",
+            destination="125a Mỹ Đình Mỹ Đình",
+            vehicle_type="máy bay",
+        ),
+        last_assistant_message="Bạn muốn thay đổi thông tin nào: điểm đón, điểm đến hay loại xe?",
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="xe",
+            context=context,
+        )
+    )
+
+    assert reply.context.slots.pickup == "Yamaha Hà Nội"
+    assert reply.context.slots.destination == "125a Mỹ Đình Mỹ Đình"
+    assert reply.context.slots.vehicle_type is None
+    assert reply.reply_type == "ask_missing_field"
+    assert reply.audio_key == "ask_vehicle_type"
+    assert reply.missing_fields == ["vehicle_type"]
+
+
+def test_agent_accepts_new_destination_after_declined_confirmation_prompt() -> None:
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots(destination="Bệnh viện Bạch Mai")),
+        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
+            ChangeFieldSelectionReply(action="new_value", field_name="destination")
+        ),
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="Hải Sản Tươi Sạch Hà Tĩnh",
+            destination="1 Mỹ Đình Mỹ Đình",
+            vehicle_type="máy bay",
+        ),
+        last_assistant_message="Bạn muốn thay đổi thông tin nào: điểm đón, điểm đến hay loại xe?",
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="đổi điểm đến sang Bệnh viện Bạch Mai",
+            context=context,
+        )
+    )
+
+    assert reply.context.slots.destination == "Bệnh viện Bạch Mai"
+    assert reply.reply_type == "confirm_booking_details"
+    assert reply.ready_for_confirmation is True
+    assert "Bạn xác nhận đặt xe chứ?" in reply.assistant_message
+
+
+def test_agent_does_not_create_second_booking_when_user_reconfirms_after_confirmation() -> None:
+    agent = BookingDialogueAgent(
+        FakeSlotExtractor(ExtractedBookingSlots(wants_confirmation=True))
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="Cafe New York",
+            destination="Vnu Store",
+            vehicle_type="máy bay",
+        ),
+        confirmed=True,
+        booking=MockBooking(
+            booking_id="BK-2616B1E2",
+            pickup="Cafe New York",
+            destination="Vnu Store",
+            vehicle_type="máy bay",
+        ),
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="okkk",
+            context=context,
+        )
+    )
+
+    assert reply.confirmed is True
+    assert reply.context.confirmed is True
+    assert reply.context.booking is not None
+    assert reply.context.booking.booking_id == "BK-2616B1E2"
+    assert "BK-2616B1E2" in reply.assistant_message
+    assert "BK-51C9AF6B" not in reply.assistant_message
+    assert reply.reply_type == "booking_confirmed"
+
+
+def test_agent_reopens_destination_after_confirmed_booking_when_user_requests_change() -> None:
+    booking = MockBooking(
+        booking_id="BK-40E4CAFA",
+        pickup="1 Mỹ Đình Mỹ Đình",
+        destination="Kfc Bạch Mai",
+        vehicle_type="xe máy",
+    )
+    agent = BookingDialogueAgent(FakeSlotExtractor(ExtractedBookingSlots()))
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup=booking.pickup,
+            destination=booking.destination,
+            vehicle_type=booking.vehicle_type,
+        ),
+        confirmed=True,
+        booking=booking,
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="hủy đi, tôi muốn đổi địa điểm đến",
+            context=context,
+        )
+    )
+
+    assert reply.context.confirmed is False
+    assert reply.context.booking is None
+    assert reply.context.slots.pickup == booking.pickup
+    assert reply.context.slots.destination is None
+    assert reply.context.slots.vehicle_type == booking.vehicle_type
+    assert reply.reply_type == "ask_missing_field"
+    assert reply.audio_key == "ask_destination"
+    assert reply.missing_fields == ["destination"]
+    assert "BK-40E4CAFA" not in reply.assistant_message
 
 
 def test_agent_clears_existing_booking_when_user_continues_after_confirmation() -> None:
