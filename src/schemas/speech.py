@@ -1,4 +1,5 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+
 
 @dataclass
 class SpeechText:
@@ -7,6 +8,11 @@ class SpeechText:
     session_id: str
     text: str
     language: str = "vi"
+    speaker: str | None = None
+    is_final: bool = True
+    provider: str | None = None
+    latency_ms: int | None = None
+
 
 @dataclass
 class SpeechAudio:
@@ -15,4 +21,5 @@ class SpeechAudio:
     session_id: str
     audio_base64: str | None = None
     audio_path: str | None = None
+    mime_type: str = "audio/webm"
     language: str = "vi"

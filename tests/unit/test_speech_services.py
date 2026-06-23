@@ -1,0 +1,106 @@
+import pytest
+
+from schemas import SpeechAudio, SpeechText
+from speech import MockSpeechToTextService, MockTextToSpeechService
+from speech import (
+    create_speech_to_text_service,
+    create_text_to_speech_service,
+    is_speech_to_text_enabled,
+    is_text_to_speech_enabled,
+)
+from speech.speech_to_text import ZipformerSpeechToTextError, ZipformerSpeechToTextService
+from speech.text_to_speech import FPTAITextToSpeechService
+
+
+def test_mock_speech_to_text_returns_speech_text() -> None:
+    service = MockSpeechToTextService(transcript="Đặt xe từ VinUni đến Bạch Mai.")
+
+    result = service.transcribe(
+        SpeechAudio(
+            session_id="session-1",
+            audio_base64="ZHVtbXk=",
+            mime_type="audio/webm",
+        )
+    )
+
+    assert result == SpeechText(
+        session_id="session-1",
+        text="Đặt xe từ VinUni đến Bạch Mai.",
+        language="vi",
+        speaker="user",
+        provider="mock",
+        latency_ms=0,
+    )
+
+
+def test_mock_text_to_speech_returns_speech_audio() -> None:
+    service = MockTextToSpeechService(audio_base64="YXVkaW8=")
+
+    result = service.synthesize(
+        SpeechText(
+            session_id="session-1",
+            text="Bạn muốn đặt xe đến Bạch Mai đúng không?",
+            speaker="assistant",
+        )
+    )
+
+    assert result == SpeechAudio(
+        session_id="session-1",
+        audio_base64="YXVkaW8=",
+        mime_type="audio/mpeg",
+        language="vi",
+    )
+
+
+def test_speech_factories_choose_stt_and_tts_independently(monkeypatch) -> None:
+    monkeypatch.setenv("STT_PROVIDER", "zipformer")
+    monkeypatch.setenv("TTS_PROVIDER", "fpt_ai")
+
+    assert isinstance(create_speech_to_text_service(), ZipformerSpeechToTextService)
+    assert isinstance(create_text_to_speech_service(), FPTAITextToSpeechService)
+
+
+def test_speech_factory_defaults_to_zipformer(monkeypatch) -> None:
+    monkeypatch.delenv("STT_PROVIDER", raising=False)
+
+    assert isinstance(create_speech_to_text_service(), ZipformerSpeechToTextService)
+
+
+def test_speech_factories_reject_unknown_providers(monkeypatch) -> None:
+    monkeypatch.setenv("STT_PROVIDER", "unknown")
+    monkeypatch.setenv("TTS_PROVIDER", "unknown")
+
+    with pytest.raises(ValueError, match="STT_PROVIDER"):
+        create_speech_to_text_service()
+
+    with pytest.raises(ValueError, match="TTS_PROVIDER"):
+        create_text_to_speech_service()
+
+
+def test_speech_feature_flags_default_to_enabled(monkeypatch) -> None:
+    monkeypatch.delenv("STT_ENABLED", raising=False)
+    monkeypatch.delenv("TTS_ENABLED", raising=False)
+
+    assert is_speech_to_text_enabled() is True
+    assert is_text_to_speech_enabled() is True
+
+
+def test_speech_feature_flags_can_be_disabled(monkeypatch) -> None:
+    monkeypatch.setenv("STT_ENABLED", "false")
+    monkeypatch.setenv("TTS_ENABLED", "0")
+
+    assert is_speech_to_text_enabled() is False
+    assert is_text_to_speech_enabled() is False
+
+
+def test_zipformer_reports_missing_model_files(tmp_path) -> None:
+    service = ZipformerSpeechToTextService(model_dir=str(tmp_path))
+
+    with pytest.raises(ZipformerSpeechToTextError, match="model files are missing"):
+        service.transcribe(
+            SpeechAudio(
+                session_id="session-1",
+                audio_base64="ZHVtbXk=",
+                mime_type="audio/webm",
+            )
+        )

@@ -1,47 +1,121 @@
-# V-VoiceRide 1-Page Brief
+# Product Brief: Trợ Lý Đặt Xe An Toàn (V-VoiceRide)
 
-## Dự Án
+## Executive Summary
 
-**V-VoiceRide** là MVP trợ lý đặt xe bằng giọng nói tiếng Việt. Người dùng có thể nói yêu cầu tự nhiên như "Đặt xe từ VinUni đến Bệnh viện Bạch Mai"; hệ thống sẽ trích xuất thông tin chuyến đi, hỏi lại khi thiếu dữ liệu, đọc lại nội dung đặt xe và chỉ tạo booking mock sau khi người dùng xác nhận rõ ràng.
+**Trợ Lý Đặt Xe An Toàn** là một responsive web app mobile-first cho phép người dùng đặt xe giả lập bằng giọng nói tiếng Việt, tập trung vào các nhóm khó thao tác app truyền thống như người lớn tuổi, người khiếm thị và người đang bận tay/mắt. Sản phẩm dùng STT, TTS và LLM để hiểu nhu cầu đặt xe, hỏi lại khi thông tin thiếu hoặc mơ hồ, cho phép sửa từng phần bằng giọng nói, yêu cầu xác nhận rõ trước khi đặt, và đọc thông tin xe/tài xế sau khi đặt.
 
-## Vấn Đề
+Vấn đề không chỉ là "đặt xe nhanh hơn". Với nhóm người yếu thế, rủi ro thật nằm ở việc đặt sai điểm đến, chọn sai điểm đón, không biết sửa khi hệ thống hiểu sai, hoặc lên nhầm xe. Vì vậy concept AI-first của sản phẩm là: **LLM hiểu và sửa hội thoại; state machine giữ an toàn**. MVP không cần tích hợp dịch vụ đặt xe thật, nhưng phải chứng minh được trải nghiệm voice safety end-to-end từ lúc người dùng nói nhu cầu đến lúc họ có đủ thông tin để lên đúng xe.
 
-Ứng dụng gọi xe đã quen thuộc tại Việt Nam, nhưng quy trình đặt xe trên app vẫn có thể khó với người lớn tuổi, người khiếm thị hoặc người không tự tin khi dùng giao diện mobile nhiều bước. Họ có thể nhập sai địa điểm, bỏ sót thông tin xác nhận hoặc cần người khác hỗ trợ đặt xe. Giao diện giọng nói có hướng dẫn giúp giảm thao tác tay và làm quy trình đặt xe gần với một cuộc gọi hỗ trợ hơn.
+MVP cần hoàn thành trong 4 tuần dưới dạng web/app hoàn chỉnh, deployed online có URL truy cập, có đăng nhập, phân quyền User/Admin, UI/UX hoàn chỉnh, quản lý user, và một luồng đặt xe giả lập đủ thuyết phục để đánh giá khả năng hỗ trợ người dùng.
 
-## Người Dùng Mục Tiêu
+## The Problem
 
-- Người lớn tuổi hoặc người ít tự tin với công nghệ, có thể nói tiếng Việt nhưng gặp khó với app nhiều bước.
-- Người khiếm thị cần phản hồi bằng giọng nói và phần xác nhận dễ đọc.
-- Admin/evaluator cần xem booking và conversation logs để đánh giá hệ thống.
+App đặt xe hiện tại giả định người dùng có thể nhìn màn hình, nhập địa chỉ, đọc thông tin, chọn đúng điểm đón, hiểu trạng thái tài xế và tự sửa lỗi khi nhập sai. Giả định này tạo rào cản lớn cho:
 
-## Quyết Định MVP
+- **Người lớn tuổi:** khó nhập địa chỉ, khó đọc thông tin nhỏ, dễ bối rối khi có nhiều lựa chọn.
+- **Người khiếm thị:** không thể dựa vào màn hình làm kênh kiểm chứng chính.
+- **Người đang lái xe hoặc bận tay/mắt:** cần thao tác ngắn, không gây mất tập trung.
 
-**Go, nhưng thu hẹp phạm vi.** Nhóm sẽ xây dựng mobile web app mô phỏng đặt xe, không làm hệ thống gọi xe thật.
+Các pain point nghiêm trọng nhất là:
 
-## Tính Năng MVP
+- Đặt sai điểm đến.
+- Chọn sai điểm đón.
+- Lên nhầm xe.
+- Không biết sửa khi AI/app hiểu sai.
 
-- Nhập yêu cầu bằng giọng nói và hiển thị transcript.
-- Trích xuất intent tiếng Việt gồm điểm đón, điểm đến và loại xe.
-- Hỏi lại khi thông tin thiếu hoặc mơ hồ.
-- Phản hồi bằng cả text và voice.
-- Bắt buộc xác nhận cuối trước khi booking.
-- Tạo booking mock và hiển thị trạng thái.
-- Admin dashboard để xem booking và conversation logs.
+Nếu voice assistant chỉ nhận lệnh nhanh nhưng không xác nhận, không cho sửa từng phần, hoặc tự đoán khi thiếu thông tin, nó có thể làm vấn đề nguy hiểm hơn. Sản phẩm phải ưu tiên cảm giác kiểm soát và an toàn, không chỉ tối ưu tốc độ.
 
-## Không Làm Trong MVP
+## The Solution
 
-- Điều phối tài xế thật.
-- Thanh toán thật.
-- Tối ưu bản đồ/routing đầy đủ.
-- Tích hợp production với Grab, Be, Xanh SM hoặc nhà cung cấp gọi xe khác.
+Trợ Lý Đặt Xe An Toàn cung cấp một luồng đặt xe bằng hội thoại tiếng Việt:
 
-## Chỉ Số Thành Công
+1. Người dùng nói nhu cầu đi lại tự nhiên.
+2. Hệ thống chuyển giọng nói thành text và dùng LLM để hiểu intent, điểm đón, điểm đến, loại xe và yêu cầu sửa lỗi.
+3. Hệ thống kiểm tra thông tin còn thiếu hoặc mơ hồ.
+4. Nếu cần, hệ thống hỏi lại bằng câu ngắn, dễ hiểu.
+5. Trước khi đặt, hệ thống đọc lại điểm đón, điểm đến và loại xe.
+6. Chỉ khi người dùng nói **"xác nhận đặt xe"**, hệ thống mới tạo booking giả lập.
+7. Sau booking, hệ thống đọc thông tin nhận diện xe/tài xế và tiếp tục hỗ trợ đến trạng thái "người dùng đã lên xe an toàn".
 
-- Ít nhất 80% kịch bản test trích xuất đúng intent sau khi hỏi lại.
-- 100% booking phải có xác nhận rõ ràng trước khi tạo.
-- Người dùng hoàn thành happy path trong tối đa 3 phút.
-- Admin xem được booking và transcript hội thoại tương ứng.
+Với địa chỉ mơ hồ, MVP dùng geocoding API trong phạm vi Hà Nội để đề xuất tối đa 2-3 ứng viên, sau đó yêu cầu người dùng chọn/xác nhận bằng giọng nói.
 
-## Kết Quả Sau 6 Tuần
+## What Makes This Different
 
-Đến demo day, nhóm cần có MVP web đã deploy, luồng đặt xe bằng giọng nói hoạt động, dashboard booking mock, bằng chứng evaluation, README, tài liệu kiến trúc, AI usage logs và video demo ngắn.
+Điểm khác biệt của sản phẩm là định vị **safety-first voice booking**, không phải voice UI phụ trợ. Trợ lý không chỉ tạo booking, mà hỗ trợ cả hành trình từ ý định đi lại đến lúc lên đúng xe.
+
+Các nguyên tắc khác biệt:
+
+- **Ambiguous yes is not booking consent:** "ừ", "ok", "đúng rồi" không đủ để đặt xe; hệ thống hướng dẫn người dùng nói "xác nhận đặt xe".
+- **Partial correction first:** người dùng có thể nói "không phải X, là Y", "đổi sang xe 4 chỗ", "điểm đón là cổng số 2" mà không phải đặt lại từ đầu.
+- **Risk-based clarification:** hệ thống hỏi lại khi thông tin high-risk như điểm đón, điểm đến hoặc loại xe bị thiếu/mơ hồ/confidence thấp.
+- **Door-to-car support:** success không dừng ở booking created; success là người dùng có đủ thông tin để lên đúng xe.
+
+## Who This Serves
+
+**Primary users**
+
+- Người lớn tuổi cần đi bệnh viện, cơ quan hành chính, hoặc các điểm đến quen thuộc nhưng khó thao tác app.
+- Người khiếm thị cần đặt xe và kiểm chứng thông tin bằng giọng nói thay vì màn hình.
+- Người đang bận tay/mắt, cần thao tác ngắn và an toàn.
+
+**Secondary users**
+
+- Người chăm sóc/người thân muốn người dùng yếu thế tự di chuyển an toàn hơn.
+- Admin vận hành demo, quản lý user và theo dõi booking giả lập.
+
+## MVP Scope
+
+**In scope**
+
+- Responsive web app mobile-first, deployed online.
+- Đăng ký/đăng nhập.
+- Phân quyền User/Admin.
+- Admin quản lý user và xem booking giả lập.
+- Màn hình đặt xe bằng voice.
+- Transcript hội thoại.
+- STT tiếng Việt.
+- TTS tiếng Việt.
+- LLM hiểu điểm đón, điểm đến, loại xe và yêu cầu sửa lỗi.
+- Hỏi lại khi thiếu hoặc mơ hồ.
+- Sửa từng phần bằng giọng nói.
+- Câu xác nhận bắt buộc: **"xác nhận đặt xe"**.
+- Booking giả lập với tài xế, xe, biển số, màu xe, ETA.
+- 5 trạng thái chuyến xe: đang tìm tài xế, đã có tài xế, tài xế đang đến, tài xế đã đến điểm đón, người dùng đã lên xe an toàn.
+- Đọc lại thông tin xe/tài xế sau booking.
+- Real geocoding API trong phạm vi Hà Nội.
+
+**Out of scope**
+
+- Gọi tài xế thật.
+- Thanh toán.
+- Tích hợp Grab/Be/Gojek thật.
+- Mobile app native.
+- Bản đồ realtime đầy đủ như app gọi xe thương mại.
+
+## Success Criteria
+
+MVP sẽ được đánh giá bằng một test set khoảng 20 scenarios tiếng Việt, bao gồm flow đặt xe bình thường, thiếu thông tin, sửa lỗi và địa chỉ mơ hồ/geocoding.
+
+Ngưỡng thành công ban đầu:
+
+- **Booking Completion Rate:** >= 80%.
+- **Critical Error Rate:** 0% trong demo scenarios.
+- **Correction Success Rate:** >= 70%.
+- **STT Vietnamese Accuracy:** >= 85% với câu lệnh rõ trong môi trường ít ồn.
+- **Time to Booking:** <= 90 giây cho flow bình thường.
+- **User Trust/Satisfaction:** >= 4/5.
+
+Critical error bao gồm đặt sai điểm đến/điểm đón hoặc tạo booking khi người dùng chưa nói "xác nhận đặt xe".
+
+## Key Risks and Guardrails
+
+- **STT nghe sai địa danh tiếng Việt:** dùng geocoding candidates, read-back và xác nhận.
+- **LLM đoán bừa khi thiếu thông tin:** required slots do state machine kiểm soát; thiếu thông tin thì phải hỏi lại.
+- **Người dùng sửa một phần nhưng hệ thống mất state cũ:** lưu booking state theo slot và chỉ cập nhật slot liên quan.
+- **Demo chậm do nhiều API:** cache geocoding phổ biến, giới hạn số API calls, mock booking nhanh và có fallback nhập text/manual.
+
+## Vision
+
+Nếu MVP thành công, Trợ Lý Đặt Xe An Toàn có thể phát triển thành lớp trợ lý di chuyển dễ tiếp cận cho nhiều dịch vụ mobility, không chỉ đặt xe giả lập. Sản phẩm có thể mở rộng sang tích hợp gọi xe thật, hỗ trợ người chăm sóc, chia sẻ hành trình an toàn, cảnh báo lên nhầm xe, và các workflow di chuyển cho người yếu thế trong đô thị.
+
+Tầm nhìn dài hạn là một trợ lý giọng nói tiếng Việt giúp người dùng yếu thế tự tin di chuyển độc lập hơn, với AI không chỉ "hiểu lời nói", mà còn biết khi nào phải hỏi lại để bảo vệ người dùng.

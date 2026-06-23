@@ -1,109 +1,194 @@
 # V-VoiceRide
 
-## Vấn đề (Problem)
+V-VoiceRide là ứng dụng web mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. Sản phẩm hướng đến người lớn tuổi, người có thị lực kém và người gặp khó khăn khi thao tác trên các ứng dụng gọi xe truyền thống.
 
-Ứng dụng gọi xe công nghệ đã phổ biến tại Việt Nam, nhưng quy trình đặt xe vẫn yêu cầu nhiều thao tác trên màn hình:
 
-- Nhập điểm đón và điểm đến.
-- Chọn đúng địa điểm gợi ý.
-- Chọn loại xe.
-- Đọc thông tin chuyến đi.
-- Xác nhận và theo dõi trạng thái.
+## Tính năng hiện có
 
-Các bước này có thể gây khó khăn cho người lớn tuổi, người khiếm thị, người thị lực kém hoặc người không tự tin với công nghệ. Họ có thể phải nhờ người khác đặt xe hộ, gọi taxi truyền thống hoặc tự thao tác chậm và dễ nhầm lẫn.
+- Nhập yêu cầu đặt xe bằng văn bản hoặc giọng nói.
+- Chuyển giọng nói tiếng Việt thành văn bản bằng Zipformer local, OpenAI hoặc mock provider.
+- Dùng LLM để trích xuất điểm đón, điểm đến và loại xe.
+- Tìm kiếm địa điểm qua Vietmap và yêu cầu người dùng chọn khi kết quả mơ hồ.
+- Hỏi lại khi thiếu thông tin và cho phép sửa từng phần của chuyến đi.
+- Đọc phản hồi bằng giọng nói qua OpenAI TTS hoặc mock provider.
+- Chỉ tạo booking mô phỏng sau bước xác nhận cuối cùng.
+- Giao diện web mobile-friendly để theo dõi hội thoại và trạng thái chuyến đi.
 
-## Giải pháp (Solution)
+## Kiến trúc hiện tại
 
-V-VoiceRide là một web/mobile web app mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. MVP không đặt xe thật, không tích hợp Grab/Be/Xanh SM, mà tập trung chứng minh voice-first workflow có thể giúp người dùng hoàn thành đặt xe mock với các guardrail rõ ràng.
+| Thành phần | Công nghệ |
+| --- | --- |
+| Backend/API | Python 3.11, FastAPI, Uvicorn |
+| Giao diện | HTML, CSS, JavaScript thuần |
+| Hội thoại | Hybrid tool agent + explicit stateful booking workflow |
+| LLM | OpenAI |
+| STT | Zipformer local, OpenAI hoặc mock |
+| TTS | OpenAI, mock hoặc FPT AI stub |
+| Tìm kiếm địa điểm | Vietmap Search API |
+| Kiểm thử | Pytest |
+| Lint | Ruff |
 
-- Voice booking flow: người dùng nói yêu cầu tự nhiên như "Đặt xe từ VinUni đến Bệnh viện Bạch Mai".
-- AI dialogue: hệ thống trích xuất điểm đón, điểm đến, loại xe và hỏi lại khi thiếu thông tin.
-- Confirmation guardrail: hệ thống đọc lại thông tin chuyến đi và chỉ tạo booking mock sau khi người dùng xác nhận.
+Trạng thái hội thoại được frontend gửi lại trong mỗi request. Phiên bản hiện tại chưa có database, đăng nhập, dashboard admin hoặc tích hợp dịch vụ gọi xe thật.
 
-## Target User
+## Yêu cầu
 
-- Primary: Người lớn tuổi, người thị lực kém, người khiếm thị hoặc người ít quen thao tác ứng dụng đặt xe nhưng vẫn có nhu cầu di chuyển độc lập.
-- Secondary: Admin/người hỗ trợ, dùng dashboard để xem booking mock và conversation logs phục vụ đánh giá hệ thống.
+- Python `3.11.x` (`pyproject.toml` yêu cầu `>=3.11,<3.12`).
+- OpenAI API key để chạy dialogue và OpenAI TTS/STT.
+- Vietmap API key để tìm kiếm địa điểm thật.
+- Bộ model Zipformer local nếu dùng STT mặc định.
 
-## Tech Stack
+## Cài đặt nhanh
 
-| Layer | Technology |
-|-------|-----------|
-| AI Agent | LLM intent extraction + dialogue workflow |
-| Backend | FastAPI + Python |
-| Frontend | React/Next.js + TypeScript |
-| Database | PostgreSQL / Supabase hoặc SQLite cho prototype |
-| Voice | STT/TTS cho tiếng Việt |
-| DevOps | Vercel + Render/Railway/Supabase hoặc giải pháp tương đương |
-
-## Quick Start
-
-Yêu cầu Python bắt buộc cho toàn bộ dự án: **Python 3.11.x**.
-
-Repo đã cấu hình:
-
-- `.python-version`: khai báo Python `3.11` cho pyenv/asdf/uv/GitHub Actions.
-- `pyproject.toml`: chặn cài project nếu Python không nằm trong khoảng `>=3.11,<3.12`.
-- GitHub Actions CI: kiểm tra runtime đúng Python 3.11.x.
+Chạy từ thư mục gốc dự án trên PowerShell:
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python --version
 python -m pip install --upgrade pip
-pip install -e ".[dev]"
-copy .env.example .env
+python -m pip install -e ".[dev]"
+Copy-Item .env.example .env
 ```
 
-Nếu `python --version` không hiện `Python 3.11.x`, hãy xóa `.venv` hiện tại và tạo lại bằng `py -3.11 -m venv .venv`.
+Kiểm tra môi trường:
 
-## Project Structure
+```powershell
+python --version
+```
+
+Kết quả phải là Python `3.11.x`.
+
+## Cấu hình
+
+Mở `.env` và điền tối thiểu:
+
+```env
+OPENAI_API_KEY=sk-...
+VIETMAP_API_KEY=...
+
+DIALOGUE_PROVIDER=agent
+LLM_PROVIDER=openai
+OPENAI_DIALOGUE_MODEL=gpt-4o-mini
+
+STT_ENABLED=true
+TTS_ENABLED=true
+STT_PROVIDER=zipformer
+TTS_PROVIDER=openai
+MAP_PROVIDER=vietmap
+```
+
+Các lựa chọn provider:
+
+| Biến | Giá trị hỗ trợ |
+| --- | --- |
+| `STT_PROVIDER` | `zipformer`, `openai`, `mock` |
+| `TTS_PROVIDER` | `openai`, `mock`, `fpt_ai` |
+| `STT_ENABLED` | `false` để tắt các endpoint voice/transcribe |
+| `TTS_ENABLED` | `false` để bỏ qua sinh audio nhưng vẫn trả text |
+| `DIALOGUE_PROVIDER` | `agent` |
+| `LLM_PROVIDER` | `openai` |
+| `MAP_PROVIDER` | `vietmap` |
+
+Để chạy giao diện và test speech mà không cần model Zipformer hoặc không phát sinh chi phí speech:
+
+```env
+STT_PROVIDER=mock
+TTS_PROVIDER=mock
+```
+
+Để chỉ test luồng chat text mà không chạy STT/TTS:
+
+```env
+STT_ENABLED=false
+TTS_ENABLED=false
+```
+
+Dialogue thật vẫn cần `OPENAI_API_KEY`; tìm kiếm địa điểm thật vẫn cần `VIETMAP_API_KEY`.
+
+Hướng dẫn tải và cấu hình model Zipformer nằm trong [docs/developer-guide.md](docs/developer-guide.md).
+
+## Chạy ứng dụng
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app:app --app-dir src --reload --host 127.0.0.1 --port 8000
+```
+
+Sau đó mở:
+
+- Web app: <http://127.0.0.1:8000>
+- Swagger UI: <http://127.0.0.1:8000/docs>
+- OpenAPI schema: <http://127.0.0.1:8000/openapi.json>
+
+Nếu thay đổi `.env`, hãy khởi động lại server.
+
+## API
+
+| Method | Endpoint | Mục đích |
+| --- | --- | --- |
+| `POST` | `/conversation/chat` | Xử lý một lượt hội thoại bằng văn bản |
+| `POST` | `/conversation/voice` | Chuyển audio thành text rồi xử lý hội thoại |
+| `POST` | `/speech/transcribe` | Chuyển audio thành văn bản |
+| `POST` | `/speech/synthesize` | Chuyển văn bản thành audio |
+
+Ví dụ gửi một lượt chat:
+
+```powershell
+$body = @{
+  session_id = "demo-01"
+  message = "Tôi muốn đặt xe máy từ VinUni đến Bệnh viện Bạch Mai"
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Method Post `
+  -Uri "http://127.0.0.1:8000/conversation/chat" `
+  -ContentType "application/json" `
+  -Body $body
+```
+
+Response chứa câu trả lời của trợ lý, thông tin còn thiếu, trạng thái hội thoại và audio TTS nếu provider khả dụng. Client cần gửi lại trường `context` ở lượt tiếp theo để duy trì trạng thái.
+
+## Test và lint
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m ruff check src tests
+.\.venv\Scripts\python.exe -m compileall src tests
+```
+
+## Cấu trúc dự án
 
 ```text
-├── docs/
-│   ├── brief.md              # 1-page brief
-│   ├── prd.md                # Product Requirements Document
-│   ├── wireframe.md          # UI flow / wireframe
-│   └── github-setup.md       # Hướng dẫn setup repo
-├── presentation/
-│   └── README.md             # Tài liệu/thư mục chuẩn bị trình bày
-├── scripts/                  # Script hỗ trợ log/workflow của repo
-├── src/                      # Source code sản phẩm
-├── tests/                    # Test sản phẩm
-├── JOURNAL.md
-├── WORKLOG.md
-├── README.md
-├── README_template.md
-└── README_test.md
+├── docs/                       # Brief, PRD, kiến trúc, wireframe và hướng dẫn dev
+├── eval/                       # Tài nguyên đánh giá STT
+├── presentation/               # Tài liệu trình bày
+├── scripts/                    # Script hỗ trợ workflow và logging
+├── src/
+│   ├── api/                    # FastAPI routes
+│   ├── core/                   # Cấu hình và logging
+│   ├── dialogue/               # Action selector/policy/executor, state và booking mock
+│   ├── llm/                    # LLM provider
+│   ├── prompts/                # System prompts
+│   ├── schemas/                # Request/response models
+│   ├── speech/                 # STT và TTS providers
+│   ├── web/                    # Giao diện HTML/CSS/JavaScript
+│   └── app.py                  # FastAPI entrypoint
+└── tests/
+    ├── integration/
+    └── unit/
 ```
 
-## API Endpoints
+## Tài liệu
 
-Các endpoint dự kiến sẽ được xác định sau khi backend được xây dựng, ví dụ cho dialogue, booking mock, authentication và admin dashboard.
+- [Product brief](docs/brief.md)
+- [Product requirements](docs/prd.md)
+- [Architecture](docs/architecture.md)
+- [Wireframe](docs/wireframe.md)
+- [Developer guide](docs/developer-guide.md)
+- [Kết quả đánh giá thủ công](docs/eval.md)
 
-## Deliverables Checklist
+## Demo video
 
-- [ ] Source Code
-- [x] README.md
-- [x] Brief (`docs/brief.md`)
-- [x] PRD (`docs/prd.md`)
-- [x] Wireframe/UI Flow (`docs/wireframe.md`)
-- [x] GitHub setup notes (`docs/github-setup.md`)
-- [x] Project Package (`AI20K244_VoiceRide_Project_Package.md`)
-- [ ] Live URL / Deploy
-- [ ] Video Demo
-- [ ] Pitch Deck (`presentation/`)
-- [x] Weekly Journal (`JOURNAL.md`)
-- [x] Worklog (`WORKLOG.md`)
-- [ ] Evaluation Evidence
-
-## Team
-
-| Member | Role | Student ID |
-|--------|------|-----------|
-| TBD | Dialogue Intelligence & Intent Quality | 2A202600889 |
-| TBD | Speech Interaction & User Flow | 2A202600743 |
-| TBD | System, Booking Mock, Admin, Deploy & Evaluation | 2A202600927 |
+[Xem video demo V-VoiceRide trên Google Drive](https://drive.google.com/file/d/1HJPkD4OYThkyynwcHL69hyj8o6D4jPbD/view?usp=drive_link)
 
 ## License
 
