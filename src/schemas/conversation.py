@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from enum import Enum
 
 from .speech import SpeechAudio, SpeechText
 
@@ -49,6 +50,16 @@ class ConversationSlots:
     vehicle_type: str | None = None
 
 
+class DialogueState(str, Enum):
+    """Explicit state of the booking conversation."""
+
+    COLLECTING_DETAILS = "collecting_details"
+    CLARIFYING_LOCATION = "clarifying_location"
+    AWAITING_CONFIRMATION = "awaiting_confirmation"
+    SELECTING_FIELD_TO_CHANGE = "selecting_field_to_change"
+    BOOKING_CONFIRMED = "booking_confirmed"
+
+
 @dataclass
 class MockBooking:
     """Booking mock được tạo sau khi người dùng xác nhận đầy đủ thông tin."""
@@ -65,12 +76,15 @@ class ConversationContext:
     """Trạng thái hội thoại đặt xe sau mỗi lượt chat hoặc voice."""
 
     session_id: str
+    state: DialogueState = DialogueState.COLLECTING_DETAILS
     slots: ConversationSlots = field(default_factory=ConversationSlots)
     pending_location: PendingLocationResolution | None = None
     deferred_locations: list[DeferredLocationResolution] = field(default_factory=list)
     last_assistant_message: str | None = None
     confirmed: bool = False
     booking: MockBooking | None = None
+    draft_revision: int = 0
+    confirmation_revision: int | None = None
 
 
 @dataclass

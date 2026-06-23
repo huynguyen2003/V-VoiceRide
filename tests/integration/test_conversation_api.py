@@ -99,6 +99,7 @@ def patch_fake_tts(monkeypatch) -> None:
 
 
 def test_conversation_chat_endpoint_keeps_text_when_tts_fails(monkeypatch) -> None:
+    monkeypatch.setenv("TTS_ENABLED", "true")
     monkeypatch.setattr(
         conversation_routes,
         "create_text_to_speech_service",
@@ -128,6 +129,7 @@ def test_conversation_chat_endpoint_keeps_text_when_tts_fails(monkeypatch) -> No
 
 
 def test_conversation_chat_endpoint_updates_booking_context(monkeypatch) -> None:
+    monkeypatch.setenv("TTS_ENABLED", "true")
     patch_fake_tts(monkeypatch)
     monkeypatch.setattr(
         conversation_routes,
@@ -168,6 +170,8 @@ def test_conversation_chat_endpoint_updates_booking_context(monkeypatch) -> None
 
 
 def test_conversation_voice_endpoint_transcribes_then_updates_context(monkeypatch) -> None:
+    monkeypatch.setenv("STT_ENABLED", "true")
+    monkeypatch.setenv("TTS_ENABLED", "true")
     patch_fake_tts(monkeypatch)
     monkeypatch.setattr(
         conversation_routes,
@@ -221,6 +225,7 @@ def test_conversation_voice_endpoint_transcribes_then_updates_context(monkeypatc
 
 
 def test_conversation_chat_endpoint_returns_booking_after_confirmation(monkeypatch) -> None:
+    monkeypatch.setenv("TTS_ENABLED", "true")
     patch_fake_tts(monkeypatch)
     monkeypatch.setattr(
         conversation_routes,
@@ -262,6 +267,8 @@ def test_conversation_chat_endpoint_returns_booking_after_confirmation(monkeypat
 
 
 def test_conversation_voice_endpoint_returns_booking_after_confirmation(monkeypatch) -> None:
+    monkeypatch.setenv("STT_ENABLED", "true")
+    monkeypatch.setenv("TTS_ENABLED", "true")
     patch_fake_tts(monkeypatch)
     monkeypatch.setattr(
         conversation_routes,
@@ -291,3 +298,48 @@ def test_conversation_voice_endpoint_returns_booking_after_confirmation(monkeypa
     assert data["conversation_reply"]["confirmed"] is True
     assert data["conversation_reply"]["context"]["booking"]["booking_id"] == "BK-12345678"
     assert data["conversation_reply"]["context"]["booking"]["status"] == "mock_confirmed"
+
+
+def test_conversation_chat_skips_tts_when_disabled(monkeypatch) -> None:
+    monkeypatch.setenv("TTS_ENABLED", "false")
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_booking_dialogue_service",
+        lambda: FakeBookingDialogueService(),
+    )
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_text_to_speech_service",
+        lambda: (_ for _ in ()).throw(AssertionError("TTS service must not be created")),
+    )
+
+    response = TestClient(app).post(
+        "/conversation/chat",
+        json={
+            "session_id": "session-1",
+            "message": "Tôi muốn đặt xe",
+            "context": None,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["assistant_message"]
+    assert response.json()["tts_audio"] is None
+
+
+def test_conversation_voice_returns_503_when_stt_disabled(monkeypatch) -> None:
+    monkeypatch.setenv("STT_ENABLED", "false")
+
+    response = TestClient(app).post(
+        "/conversation/voice",
+        json={
+            "session_id": "session-voice-1",
+            "audio_base64": "ZHVtbXk=",
+            "mime_type": "audio/webm",
+            "language": "vi",
+            "context": None,
+        },
+    )
+
+    assert response.status_code == 503
+    assert "STT_ENABLED=false" in response.json()["detail"]

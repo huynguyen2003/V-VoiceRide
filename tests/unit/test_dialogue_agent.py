@@ -1,26 +1,85 @@
 from dialogue import (
     BookingDialogueAgent,
-    BookingSlotExtractor,
-    ChangeFieldSelectionReply,
+    ChangeBookingFieldAction,
+    ConfirmBookingAction,
+    RefineLocationAction,
+    RejectConfirmationAction,
+    SelectLocationAction,
+    UpdateDestinationAction,
+    UpdatePickupAction,
+    UpdateVehicleTypeAction,
+    UpdateBookingSlotsAction,
 )
-from dialogue.location_reply_interpreter import PendingLocationReply
 from schemas import (
     BookingLocation,
     ConversationContext,
     ConversationSlots,
     ConversationTurn,
+    DialogueState,
     LocationCandidate,
     MockBooking,
 )
-from dialogue.context_tools import ExtractedBookingSlots
+from dialogue.workflows import ExtractedBookingSlots
+from dialogue import LocationInput
 
 
-class FakeSlotExtractor(BookingSlotExtractor):
+class FakeSlotExtractor:
     def __init__(self, extracted_slots: ExtractedBookingSlots) -> None:
         self._extracted_slots = extracted_slots
 
-    def extract(self, turn: ConversationTurn) -> ExtractedBookingSlots:
-        return self._extracted_slots
+    def select(self, turn: ConversationTurn, context: ConversationContext):
+        if self._extracted_slots.wants_confirmation:
+            return ConfirmBookingAction()
+        if self._extracted_slots.rejects_confirmation:
+            return RejectConfirmationAction()
+        provided = [
+            value
+            for value in (
+                self._extracted_slots.pickup,
+                self._extracted_slots.destination,
+                self._extracted_slots.vehicle_type,
+            )
+            if value is not None
+        ]
+        if len(provided) == 1:
+            if self._extracted_slots.pickup:
+                return UpdatePickupAction(
+                    pickup=LocationInput(
+                        text=self._extracted_slots.pickup,
+                        kind="specific",
+                    )
+                )
+            if self._extracted_slots.destination:
+                return UpdateDestinationAction(
+                    destination=LocationInput(
+                        text=self._extracted_slots.destination,
+                        kind="specific",
+                    )
+                )
+            return UpdateVehicleTypeAction(
+                vehicle_type=self._extracted_slots.vehicle_type or ""
+            )
+        return UpdateBookingSlotsAction(
+            pickup=(
+                LocationInput(text=self._extracted_slots.pickup, kind="specific")
+                if self._extracted_slots.pickup
+                else None
+            ),
+            destination=(
+                LocationInput(text=self._extracted_slots.destination, kind="specific")
+                if self._extracted_slots.destination
+                else None
+            ),
+            vehicle_type=self._extracted_slots.vehicle_type,
+        )
+
+
+class FakeActionSelector:
+    def __init__(self, action) -> None:
+        self._action = action
+
+    def select(self, turn: ConversationTurn, context: ConversationContext):
+        return self._action
 
 
 class FakeLocationResolver:
@@ -29,22 +88,6 @@ class FakeLocationResolver:
 
     def search(self, text: str) -> list[LocationCandidate]:
         return self._results_by_text.get(text, [])
-
-
-class FakePendingLocationReplyInterpreter:
-    def __init__(self, reply: PendingLocationReply) -> None:
-        self._reply = reply
-
-    def interpret(self, user_message, pending_location):
-        return self._reply
-
-
-class FakeChangeFieldSelectionInterpreter:
-    def __init__(self, reply: ChangeFieldSelectionReply) -> None:
-        self._reply = reply
-
-    def interpret(self, user_message: str) -> ChangeFieldSelectionReply:
-        return self._reply
 
 
 def candidate(name: str) -> LocationCandidate:
@@ -73,6 +116,34 @@ def test_agent_asks_for_missing_destination() -> None:
     assert reply.reply_type == "ask_missing_field"
     assert reply.audio_key == "ask_destination"
     assert reply.tts_text == "Bạn muốn đi đến đâu?"
+
+
+def test_agent_requests_specific_address_for_personal_pickup_reference() -> None:
+    agent = BookingDialogueAgent(
+        FakeActionSelector(
+            UpdatePickupAction(
+                pickup=LocationInput(
+                    text="nhà tôi",
+                    kind="personal_reference",
+                )
+            )
+        ),
+        FakeLocationResolver(
+            {"nhà tôi": [candidate("Quán Nhà Tôi")]}
+        ),
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="Đón tôi ở nhà tôi",
+        )
+    )
+
+    assert reply.context.slots.pickup is None
+    assert reply.context.pending_location is None
+    assert reply.reply_type == "clarify_location"
+    assert reply.assistant_message == "Bạn vui lòng cung cấp địa chỉ cụ thể cho điểm đón."
 
 
 def test_agent_uses_extractor_result_for_short_answer() -> None:
@@ -167,9 +238,13 @@ def test_agent_ignores_existing_resolved_location_when_user_provides_vehicle_typ
         address="Phường Cầu Giấy, Thành phố Hà Nội",
     )
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(
-            ExtractedBookingSlots(
-                pickup=pickup.display,
+        FakeActionSelector(
+            UpdateBookingSlotsAction(
+                pickup=LocationInput(text=pickup.display, kind="specific"),
+                destination=LocationInput(
+                    text=destination.display,
+                    kind="specific",
+                ),
                 vehicle_type="xe máy",
             )
         ),
@@ -277,6 +352,7 @@ def test_agent_sets_pending_choice_then_resolves_deferred_destination() -> None:
 
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.CLARIFYING_LOCATION,
         pending_location=PendingLocationResolution(
             field_name="pickup",
             original_text="Bạch Mai",
@@ -293,9 +369,8 @@ def test_agent_sets_pending_choice_then_resolves_deferred_destination() -> None:
         ],
     )
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots()),
+        FakeActionSelector(SelectLocationAction(candidate_number=1)),
         FakeLocationResolver({"VinUni": [candidate("VinUniversity")]}),
-        FakePendingLocationReplyInterpreter(PendingLocationReply(action="select", selected_index=0)),
     )
 
     reply = agent.run(
@@ -320,6 +395,7 @@ def test_agent_accepts_refined_location_text_when_pending_candidates_are_wrong()
 
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.CLARIFYING_LOCATION,
         pending_location=PendingLocationResolution(
             field_name="pickup",
             original_text="Bạch Mai",
@@ -336,15 +412,14 @@ def test_agent_accepts_refined_location_text_when_pending_candidates_are_wrong()
         ],
     )
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots()),
+        FakeActionSelector(
+            RefineLocationAction(query="Bệnh viện Bạch Mai")
+        ),
         FakeLocationResolver(
             {
                 "Bệnh viện Bạch Mai": [candidate("Bệnh viện Bạch Mai")],
                 "VinUni": [candidate("VinUniversity")],
             }
-        ),
-        FakePendingLocationReplyInterpreter(
-            PendingLocationReply(action="refine", refined_text="Bệnh viện Bạch Mai")
         ),
     )
 
@@ -363,6 +438,9 @@ def test_agent_accepts_refined_location_text_when_pending_candidates_are_wrong()
     assert reply.context.slots.pickup.name == "Bệnh viện Bạch Mai"
     assert reply.context.slots.destination.name == "VinUniversity"
     assert reply.missing_fields == ["vehicle_type"]
+    assert reply.assistant_message.startswith(
+        "Tôi đã cập nhật điểm đón thành Bệnh viện Bạch Mai, Hà Nội."
+    )
 
 
 def test_agent_accepts_existing_candidate_name_from_pending_reply_interpreter() -> None:
@@ -370,6 +448,7 @@ def test_agent_accepts_existing_candidate_name_from_pending_reply_interpreter() 
 
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.CLARIFYING_LOCATION,
         pending_location=PendingLocationResolution(
             field_name="pickup",
             original_text="Bạch Mai",
@@ -386,9 +465,8 @@ def test_agent_accepts_existing_candidate_name_from_pending_reply_interpreter() 
         ],
     )
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots()),
+        FakeActionSelector(SelectLocationAction(candidate_number=1)),
         FakeLocationResolver({"VinUni": [candidate("VinUniversity")]}),
-        FakePendingLocationReplyInterpreter(PendingLocationReply(action="select", selected_index=0)),
     )
 
     reply = agent.run(
@@ -412,6 +490,7 @@ def test_agent_selects_first_user_facing_destination_number() -> None:
 
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.CLARIFYING_LOCATION,
         pending_location=PendingLocationResolution(
             field_name="destination",
             original_text="Bạch Mai",
@@ -422,9 +501,8 @@ def test_agent_selects_first_user_facing_destination_number() -> None:
         ),
     )
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots()),
+        FakeActionSelector(SelectLocationAction(candidate_number=1)),
         FakeLocationResolver({}),
-        FakePendingLocationReplyInterpreter(PendingLocationReply(action="select", selected_index=0)),
     )
 
     reply = agent.run(
@@ -452,6 +530,7 @@ def test_agent_refines_pending_pickup_without_reclarifying_existing_destination(
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.CLARIFYING_LOCATION,
         slots=ConversationSlots(destination=destination),
         pending_location=PendingLocationResolution(
             field_name="pickup",
@@ -470,11 +549,8 @@ def test_agent_refines_pending_pickup_without_reclarifying_existing_destination(
     )
     pickup_text = "Mỹ Đình Mỹ Đình, Phường Từ Liêm, Thành phố Hà Nội"
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots()),
+        FakeActionSelector(RefineLocationAction(query=pickup_text)),
         FakeLocationResolver({pickup_text: [candidate("1 Mỹ Đình Mỹ Đình")]}),
-        FakePendingLocationReplyInterpreter(
-            PendingLocationReply(action="refine", refined_text=pickup_text)
-        ),
     )
 
     reply = agent.run(
@@ -543,6 +619,8 @@ def test_agent_confirms_booking() -> None:
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.AWAITING_CONFIRMATION,
+        confirmation_revision=0,
         slots=ConversationSlots(
             pickup="VinUni",
             destination="Bệnh viện Bạch Mai",
@@ -582,6 +660,8 @@ def test_agent_handles_declined_confirmation_without_repeating_confirmation() ->
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.AWAITING_CONFIRMATION,
+        confirmation_revision=0,
         slots=ConversationSlots(
             pickup="Hải Sản Tươi Sạch Hà Tĩnh",
             destination="1 Mỹ Đình Mỹ Đình",
@@ -615,13 +695,11 @@ def test_agent_handles_declined_confirmation_without_repeating_confirmation() ->
 
 def test_agent_reopens_destination_after_declined_confirmation_prompt() -> None:
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots(destination="1 Mỹ Đình Mỹ Đình")),
-        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
-            ChangeFieldSelectionReply(action="select_field", field_name="destination")
-        ),
+        FakeActionSelector(ChangeBookingFieldAction(field_name="destination")),
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.SELECTING_FIELD_TO_CHANGE,
         slots=ConversationSlots(
             pickup="Hải Sản Tươi Sạch Hà Tĩnh",
             destination="1 Mỹ Đình Mỹ Đình",
@@ -646,15 +724,34 @@ def test_agent_reopens_destination_after_declined_confirmation_prompt() -> None:
     assert reply.missing_fields == ["destination"]
 
 
-def test_agent_reopens_destination_after_declined_confirmation_change_command() -> None:
+def test_agent_does_not_infer_state_from_last_assistant_message() -> None:
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots(destination="1 Mỹ Đình Mỹ Đình")),
-        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
-            ChangeFieldSelectionReply(action="select_field", field_name="destination")
-        ),
+        FakeActionSelector(ChangeBookingFieldAction(field_name="destination"))
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.COLLECTING_DETAILS,
+        slots=ConversationSlots(
+            pickup="VinUni",
+            destination="Bệnh viện Bạch Mai",
+            vehicle_type="xe máy",
+        ),
+        last_assistant_message="Bạn muốn thay đổi thông tin nào?",
+    )
+
+    reply = agent.run(ConversationTurn("session-1", "Điểm đến", context))
+
+    assert reply.reply_type == "invalid_action"
+    assert reply.context.slots.destination == "Bệnh viện Bạch Mai"
+
+
+def test_agent_reopens_destination_after_declined_confirmation_change_command() -> None:
+    agent = BookingDialogueAgent(
+        FakeActionSelector(ChangeBookingFieldAction(field_name="destination")),
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        state=DialogueState.SELECTING_FIELD_TO_CHANGE,
         slots=ConversationSlots(
             pickup="Hải Sản Tươi Sạch Hà Tĩnh",
             destination="1 Mỹ Đình Mỹ Đình",
@@ -681,13 +778,11 @@ def test_agent_reopens_destination_after_declined_confirmation_change_command() 
 
 def test_agent_reopens_pickup_after_declined_confirmation_prompt() -> None:
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots(pickup="Hải Sản Tươi Sạch Hà Tĩnh")),
-        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
-            ChangeFieldSelectionReply(action="select_field", field_name="pickup")
-        ),
+        FakeActionSelector(ChangeBookingFieldAction(field_name="pickup")),
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.SELECTING_FIELD_TO_CHANGE,
         slots=ConversationSlots(
             pickup="Hải Sản Tươi Sạch Hà Tĩnh",
             destination="1 Mỹ Đình Mỹ Đình",
@@ -714,13 +809,11 @@ def test_agent_reopens_pickup_after_declined_confirmation_prompt() -> None:
 
 def test_agent_reopens_vehicle_type_after_declined_confirmation_prompt() -> None:
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots(vehicle_type="máy bay")),
-        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
-            ChangeFieldSelectionReply(action="select_field", field_name="vehicle_type")
-        ),
+        FakeActionSelector(ChangeBookingFieldAction(field_name="vehicle_type")),
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.SELECTING_FIELD_TO_CHANGE,
         slots=ConversationSlots(
             pickup="Hải Sản Tươi Sạch Hà Tĩnh",
             destination="1 Mỹ Đình Mỹ Đình",
@@ -747,13 +840,11 @@ def test_agent_reopens_vehicle_type_after_declined_confirmation_prompt() -> None
 
 def test_agent_reopens_vehicle_type_for_short_vehicle_reply_after_decline() -> None:
     agent = BookingDialogueAgent(
-        FakeSlotExtractor(ExtractedBookingSlots(vehicle_type="máy bay")),
-        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
-            ChangeFieldSelectionReply(action="select_field", field_name="vehicle_type")
-        ),
+        FakeActionSelector(ChangeBookingFieldAction(field_name="vehicle_type")),
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.SELECTING_FIELD_TO_CHANGE,
         slots=ConversationSlots(
             pickup="Yamaha Hà Nội",
             destination="125a Mỹ Đình Mỹ Đình",
@@ -781,12 +872,10 @@ def test_agent_reopens_vehicle_type_for_short_vehicle_reply_after_decline() -> N
 def test_agent_accepts_new_destination_after_declined_confirmation_prompt() -> None:
     agent = BookingDialogueAgent(
         FakeSlotExtractor(ExtractedBookingSlots(destination="Bệnh viện Bạch Mai")),
-        change_field_interpreter=FakeChangeFieldSelectionInterpreter(
-            ChangeFieldSelectionReply(action="new_value", field_name="destination")
-        ),
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.SELECTING_FIELD_TO_CHANGE,
         slots=ConversationSlots(
             pickup="Hải Sản Tươi Sạch Hà Tĩnh",
             destination="1 Mỹ Đình Mỹ Đình",
@@ -815,6 +904,7 @@ def test_agent_does_not_create_second_booking_when_user_reconfirms_after_confirm
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.BOOKING_CONFIRMED,
         slots=ConversationSlots(
             pickup="Cafe New York",
             destination="Vnu Store",
@@ -853,9 +943,12 @@ def test_agent_reopens_destination_after_confirmed_booking_when_user_requests_ch
         destination="Kfc Bạch Mai",
         vehicle_type="xe máy",
     )
-    agent = BookingDialogueAgent(FakeSlotExtractor(ExtractedBookingSlots()))
+    agent = BookingDialogueAgent(
+        FakeActionSelector(ChangeBookingFieldAction(field_name="destination"))
+    )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.BOOKING_CONFIRMED,
         slots=ConversationSlots(
             pickup=booking.pickup,
             destination=booking.destination,
@@ -890,6 +983,7 @@ def test_agent_clears_existing_booking_when_user_continues_after_confirmation() 
     )
     context = ConversationContext(
         session_id="session-1",
+        state=DialogueState.BOOKING_CONFIRMED,
         slots=ConversationSlots(
             pickup="VinUni",
             destination="Bệnh viện Bạch Mai",

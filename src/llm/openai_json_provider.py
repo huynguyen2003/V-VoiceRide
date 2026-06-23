@@ -20,18 +20,30 @@ class OpenAILLMProvider(LLMProvider):
         self,
         system_prompt: str,
         user_payload: dict[str, Any],
+        response_schema: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if not self._api_key:
             raise ValueError("OPENAI_API_KEY chưa được cấu hình.")
 
         client = _create_openai_client(self._api_key)
+        response_format: dict[str, Any] = {"type": "json_object"}
+        if response_schema:
+            response_format = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "dialogue_action",
+                    "strict": False,
+                    "schema": response_schema,
+                },
+            }
+
         response = client.chat.completions.create(
             model=self._model,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": json.dumps(user_payload, ensure_ascii=False)},
             ],
-            response_format={"type": "json_object"},
+            response_format=response_format,
         )
         content = response.choices[0].message.content or "{}"
         data = json.loads(content)

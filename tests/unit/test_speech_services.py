@@ -2,9 +2,14 @@ import pytest
 
 from schemas import SpeechAudio, SpeechText
 from speech import MockSpeechToTextService, MockTextToSpeechService
-from speech import create_speech_to_text_service, create_text_to_speech_service
+from speech import (
+    create_speech_to_text_service,
+    create_text_to_speech_service,
+    is_speech_to_text_enabled,
+    is_text_to_speech_enabled,
+)
 from speech.speech_to_text import ZipformerSpeechToTextError, ZipformerSpeechToTextService
-from speech.text_to_speech import FPTAITextToSpeechService
+from speech.text_to_speech import FPTAITextToSpeechService, PiperTextToSpeechService
 
 
 def test_mock_speech_to_text_returns_speech_text() -> None:
@@ -55,6 +60,12 @@ def test_speech_factories_choose_stt_and_tts_independently(monkeypatch) -> None:
     assert isinstance(create_text_to_speech_service(), FPTAITextToSpeechService)
 
 
+def test_speech_factory_can_choose_piper_tts(monkeypatch) -> None:
+    monkeypatch.setenv("TTS_PROVIDER", "piper")
+
+    assert isinstance(create_text_to_speech_service(), PiperTextToSpeechService)
+
+
 def test_speech_factory_defaults_to_zipformer(monkeypatch) -> None:
     monkeypatch.delenv("STT_PROVIDER", raising=False)
 
@@ -70,6 +81,22 @@ def test_speech_factories_reject_unknown_providers(monkeypatch) -> None:
 
     with pytest.raises(ValueError, match="TTS_PROVIDER"):
         create_text_to_speech_service()
+
+
+def test_speech_feature_flags_default_to_enabled(monkeypatch) -> None:
+    monkeypatch.delenv("STT_ENABLED", raising=False)
+    monkeypatch.delenv("TTS_ENABLED", raising=False)
+
+    assert is_speech_to_text_enabled() is True
+    assert is_text_to_speech_enabled() is True
+
+
+def test_speech_feature_flags_can_be_disabled(monkeypatch) -> None:
+    monkeypatch.setenv("STT_ENABLED", "false")
+    monkeypatch.setenv("TTS_ENABLED", "0")
+
+    assert is_speech_to_text_enabled() is False
+    assert is_text_to_speech_enabled() is False
 
 
 def test_zipformer_reports_missing_model_files(tmp_path) -> None:

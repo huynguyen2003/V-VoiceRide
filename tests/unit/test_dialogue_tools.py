@@ -1,11 +1,11 @@
-from dialogue.context_tools import (
+from dialogue.workflows import (
     detect_booking_slot_changes,
     ExtractedBookingSlots,
-    confirm_booking,
     copy_context,
     get_missing_booking_fields,
     update_booking_context,
 )
+from dialogue.workflows.confirmation import ConfirmationWorkflow
 from schemas import ConversationContext, ConversationSlots, ConversationTurn, MockBooking
 import pytest
 
@@ -39,14 +39,17 @@ def test_detect_booking_slot_changes_returns_existing_field_updates() -> None:
     assert changes[0].new_value == "Bệnh viện Việt Đức"
 
 
-def test_detect_booking_slot_changes_ignores_same_values_with_different_spacing() -> None:
+def test_detect_booking_slot_changes_does_not_guess_text_equivalence() -> None:
     context = ConversationContext(
         session_id="session-1",
         slots=ConversationSlots(destination="Bệnh viện Bạch Mai"),
     )
     extracted_slots = ExtractedBookingSlots(destination="  bệnh viện   bạch mai ")
 
-    assert detect_booking_slot_changes(context, extracted_slots) == []
+    changes = detect_booking_slot_changes(context, extracted_slots)
+
+    assert len(changes) == 1
+    assert changes[0].field_name == "destination"
 
 
 def test_get_missing_booking_fields_returns_ordered_fields() -> None:
@@ -97,7 +100,7 @@ def test_confirm_booking_creates_mock_booking_when_required_fields_exist() -> No
         ),
     )
 
-    confirmed_context = confirm_booking(context)
+    confirmed_context = ConfirmationWorkflow().confirm(context).context
 
     assert confirmed_context.confirmed is True
     assert confirmed_context.booking is not None
@@ -116,4 +119,20 @@ def test_confirm_booking_rejects_missing_required_fields() -> None:
     )
 
     with pytest.raises(ValueError, match="Cannot create booking"):
-        confirm_booking(context)
+        ConfirmationWorkflow().confirm(context)
+
+
+def test_confirm_booking_rejects_stale_readback_revision() -> None:
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="VinUni",
+            destination="Bệnh viện Bạch Mai",
+            vehicle_type="xe máy",
+        ),
+        draft_revision=2,
+        confirmation_revision=1,
+    )
+
+    with pytest.raises(ValueError, match="stale confirmation"):
+        ConfirmationWorkflow().confirm(context)

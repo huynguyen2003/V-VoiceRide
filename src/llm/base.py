@@ -10,5 +10,6 @@ class LLMProvider(ABC):
         self,
         system_prompt: str,
         user_payload: dict[str, Any],
+        response_schema: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Gọi LLM với prompt và payload, sau đó trả về JSON object."""

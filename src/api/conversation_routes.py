@@ -12,7 +12,12 @@ from schemas import (
     VoiceConversationReply,
     VoiceConversationTurn,
 )
-from speech import create_speech_to_text_service, create_text_to_speech_service
+from speech import (
+    create_speech_to_text_service,
+    create_text_to_speech_service,
+    is_speech_to_text_enabled,
+    is_text_to_speech_enabled,
+)
 
 router = APIRouter(prefix="/conversation", tags=["conversation"])
 logger = logging.getLogger(__name__)
@@ -31,6 +36,9 @@ def chat(turn: ConversationTurn) -> dict[str, object]:
 
 @router.post("/voice")
 def voice(turn: VoiceConversationTurn) -> dict[str, object]:
+    if not is_speech_to_text_enabled():
+        raise HTTPException(status_code=503, detail="STT đang bị tắt bởi STT_ENABLED=false.")
+
     try:
         speech_text = create_speech_to_text_service().transcribe(
             SpeechAudio(
@@ -61,7 +69,7 @@ def voice(turn: VoiceConversationTurn) -> dict[str, object]:
 
 
 def _attach_tts_audio(reply: ConversationReply) -> None:
-    if not reply.tts_text:
+    if not reply.tts_text or not is_text_to_speech_enabled():
         return
 
     try:

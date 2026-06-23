@@ -1,0 +1,55 @@
+from schemas import ConversationContext, DialogueState
+
+from .models import DialogueAction
+
+_UPDATE_ACTIONS = {
+    "update_booking_slots",
+    "update_pickup",
+    "update_destination",
+    "update_vehicle_type",
+}
+
+ALLOWED_ACTIONS: dict[DialogueState, set[str]] = {
+    DialogueState.COLLECTING_DETAILS: _UPDATE_ACTIONS | {"unsupported"},
+    DialogueState.CLARIFYING_LOCATION: {
+        "select_location",
+        "refine_location",
+        "unsupported",
+    },
+    DialogueState.AWAITING_CONFIRMATION: _UPDATE_ACTIONS
+    | {
+        "confirm_booking",
+        "reject_confirmation",
+        "change_booking_field",
+        "unsupported",
+    },
+    DialogueState.SELECTING_FIELD_TO_CHANGE: _UPDATE_ACTIONS
+    | {
+        "change_booking_field",
+        "unsupported",
+    },
+    DialogueState.BOOKING_CONFIRMED: _UPDATE_ACTIONS
+    | {
+        "confirm_booking",
+        "change_booking_field",
+        "unsupported",
+    },
+}
+
+
+class DialogueActionPolicy:
+    def is_allowed(self, action: DialogueAction, context: ConversationContext) -> bool:
+        if action.action not in ALLOWED_ACTIONS[context.state]:
+            return False
+        if action.action == "select_location":
+            return (
+                context.pending_location is not None
+                and action.candidate_number <= len(context.pending_location.candidates)
+            )
+        if action.action == "refine_location":
+            return context.pending_location is not None
+        if action.action == "confirm_booking":
+            if context.state == DialogueState.BOOKING_CONFIRMED and context.booking:
+                return True
+            return context.confirmation_revision == context.draft_revision
+        return True

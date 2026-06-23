@@ -17,6 +17,7 @@ build/
 logs/
 eval/
 PM.xlsx
+tmp/
 
 # OS
 .DS_Store

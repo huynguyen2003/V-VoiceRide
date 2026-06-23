@@ -41,6 +41,8 @@ OPENAI_API_KEY=sk-...
 Các biến chính:
 
 ```env
+STT_ENABLED=true
+TTS_ENABLED=true
 STT_PROVIDER=zipformer
 TTS_PROVIDER=openai
 
@@ -69,6 +71,8 @@ VIETMAP_TIMEOUT_SECONDS=5
 
 - `STT_PROVIDER`: chọn provider speech-to-text. Hiện hỗ trợ `zipformer`, `openai`, và `mock`. Mặc định code là `zipformer`.
 - `TTS_PROVIDER`: chọn provider text-to-speech. Hiện hỗ trợ `openai`, `mock`, và stub `fpt_ai`.
+- `STT_ENABLED=false`: tắt `/conversation/voice` và `/speech/transcribe`; chat text vẫn hoạt động.
+- `TTS_ENABLED=false`: không gọi provider TTS; response vẫn có text và `tts_audio=null`.
 - `STT_ZIPFORMER_MODEL_DIR`: thư mục model Zipformer local, không commit model vào git.
 - `STT_FFMPEG_PATH`: dùng `imageio` để lấy FFmpeg từ package `imageio-ffmpeg`, hoặc trỏ tới binary FFmpeg thật.
 - `DIALOGUE_PROVIDER`: chọn service xử lý hội thoại. Hiện dùng `agent`.
@@ -410,13 +414,21 @@ src/
     agent.py
     base.py
     booking_service.py
-    context_tools.py
     factory.py
-    location_reply_interpreter.py
-    templates.py
-    extractors/
-      base.py
-      llm_booking_slot_extractor.py
+    actions/
+      models.py
+      selector.py
+      policy.py
+      executor.py
+    workflows/
+      context.py
+      slots.py
+      location.py
+      confirmation.py
+      result.py
+    replies/
+      builder.py
+      templates.py
     locations/
       base.py
       factory.py
@@ -429,8 +441,7 @@ src/
 
   prompts/
     booking.py
-    booking_slot_extraction_system.txt
-    pending_location_reply_system.txt
+    dialogue_action_selection_system.txt
 
   speech/
     factory.py
@@ -500,22 +511,28 @@ Luồng:
 ConversationTurn
 -> AgentBookingDialogueService
 -> BookingDialogueAgent
--> BookingSlotExtractor
--> LLMProvider
--> LocationResolver (nếu có pickup/destination mới)
--> PendingLocationReplyInterpreter (nếu đang chờ user chọn địa điểm)
+-> DialogueActionSelector (LLM structured action)
+-> DialogueActionPolicy (state guardrail)
+-> DialogueActionExecutor (deterministic transition)
+-> LocationResolver (nếu action cần geocode)
+-> DialogueReplyBuilder (deterministic template)
 -> ConversationReply
 ```
 
 Các file chính:
 
 - `booking_service.py`: service public cho API dùng.
-- `agent.py`: điều phối form-filling.
-- `context_tools.py`: thao tác deterministic với context/form.
-- `templates.py`: câu trả lời, `reply_type`, `audio_key`.
-- `location_reply_interpreter.py`: dùng LLM phân loại câu trả lời khi bot đang hỏi user chọn địa điểm.
-- `extractors/base.py`: interface extractor.
-- `extractors/llm_booking_slot_extractor.py`: dùng LLM provider để trích slot.
+- `agent.py`: orchestration mỏng cho một lượt hội thoại.
+- `actions/models.py`: Pydantic discriminated union cho proposal từ LLM.
+- `actions/selector.py`: LLM hiểu ý định và trả về một typed action.
+- `actions/policy.py`: whitelist action theo `DialogueState`.
+- `actions/executor.py`: dispatcher mỏng tới workflow phù hợp.
+- `workflows/slots.py`: cập nhật booking slots và revision.
+- `workflows/location.py`: resolve, select, refine và deferred location.
+- `workflows/confirmation.py`: sửa field, xác nhận và từ chối booking.
+- `workflows/context.py`: copy context và các phép biến đổi state dùng chung.
+- `replies/builder.py`: tạo `ConversationReply`.
+- `replies/templates.py`: câu trả lời, `reply_type`, `audio_key`.
 - `locations/base.py`: interface `LocationResolver` và helper chuyển candidate thành booking location.
 - `locations/vietmap.py`: implementation Vietmap Search v4.
 - `locations/factory.py`: chọn map provider qua `MAP_PROVIDER`.
@@ -536,15 +553,15 @@ Sau này muốn thêm Gemini/Claude/local model, thêm provider mới tại đâ
 
 Chứa prompt tách khỏi Python code.
 
-Hiện prompt booking nằm ở:
+Prompt hội thoại nằm ở:
 
 ```text
-src/prompts/booking_slot_extraction_system.txt
-src/prompts/pending_location_reply_system.txt
+src/prompts/dialogue_action_selection_system.txt
 ```
 
-- `booking_slot_extraction_system.txt`: trích `pickup`, `destination`, `vehicle_type`, `wants_confirmation`.
-- `pending_location_reply_system.txt`: khi bot đang hỏi chọn địa điểm, phân loại user đang `select`, `refine`, hay `unknown`.
+- Prompt duy nhất phân loại cập nhật slot, chọn/làm rõ địa điểm, thay đổi field,
+  xác nhận, từ chối hoặc yêu cầu ngoài phạm vi.
+- LLM output được ràng buộc bằng JSON Schema sinh từ Pydantic discriminated union.
 
 Dev có thể sửa prompt text trực tiếp mà không cần sửa logic Python.
 
@@ -589,18 +606,36 @@ Mỗi lượt chat:
 
 ```text
 User message + ConversationContext
--> LLMBookingSlotExtractor
--> ExtractedBookingSlots
--> LocationResolver cho pickup/destination mới
--> PendingLocationReplyInterpreter nếu đang chờ user chọn địa điểm
--> update context
--> check missing fields
--> ask missing field / ask confirmation / confirm booking
+-> LLM đề xuất đúng một DialogueAction có schema
+-> server validate action theo DialogueState
+-> executor thực hiện transition deterministic
+-> LocationResolver xử lý địa điểm nếu cần
+-> ReplyBuilder hỏi field còn thiếu / readback / trả booking
+```
+
+```mermaid
+flowchart TD
+  A["Message + ConversationContext"] --> B["DialogueActionSelector<br/>LLM structured output"]
+  B --> C{"Schema và state policy hợp lệ?"}
+  C -->|"Không"| F["ReplyBuilder hỏi lại"]
+  C -->|"Có"| D["DialogueActionExecutor"]
+  D --> S["SlotUpdateWorkflow"]
+  D --> L["LocationWorkflow"]
+  D --> K["ConfirmationWorkflow"]
+  S --> L
+  L --> G["LocationResolver"]
+  S --> H["Cập nhật state + revision"]
+  L --> H
+  K --> H
+  H --> I["ReplyBuilder deterministic"]
+  F --> J["ConversationReply"]
+  I --> J
 ```
 
 Context chỉ giữ trạng thái cần thiết:
 
 ```text
+state
 pickup
 destination
 vehicle_type
@@ -609,7 +644,14 @@ deferred_locations
 last_assistant_message
 confirmed
 booking
+draft_revision
+confirmation_revision
 ```
+
+`state` là nguồn sự thật của workflow; không suy luận nghiệp vụ từ nội dung
+`last_assistant_message`. Mỗi lần draft thay đổi, `draft_revision` tăng và
+`confirmation_revision` bị vô hiệu. Booking chỉ được tạo khi hai revision khớp,
+nhờ đó một câu xác nhận cũ không thể xác nhận draft mới.
 
 Không lưu audio trong context.
 

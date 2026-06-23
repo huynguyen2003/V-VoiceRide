@@ -10,7 +10,7 @@ V-VoiceRide là ứng dụng web mô phỏng quy trình đặt xe bằng giọng
 - Dùng LLM để trích xuất điểm đón, điểm đến và loại xe.
 - Tìm kiếm địa điểm qua Vietmap và yêu cầu người dùng chọn khi kết quả mơ hồ.
 - Hỏi lại khi thiếu thông tin và cho phép sửa từng phần của chuyến đi.
-- Đọc phản hồi bằng giọng nói qua OpenAI TTS hoặc mock provider.
+- Đọc phản hồi bằng giọng nói qua OpenAI TTS, Piper local hoặc mock provider.
 - Chỉ tạo booking mô phỏng sau bước xác nhận cuối cùng.
 - Giao diện web mobile-friendly để theo dõi hội thoại và trạng thái chuyến đi.
 
@@ -20,10 +20,10 @@ V-VoiceRide là ứng dụng web mô phỏng quy trình đặt xe bằng giọng
 | --- | --- |
 | Backend/API | Python 3.11, FastAPI, Uvicorn |
 | Giao diện | HTML, CSS, JavaScript thuần |
-| Hội thoại | LLM structured output + stateful booking workflow |
+| Hội thoại | Hybrid tool agent + explicit stateful booking workflow |
 | LLM | OpenAI |
 | STT | Zipformer local, OpenAI hoặc mock |
-| TTS | OpenAI, mock hoặc FPT AI stub |
+| TTS | OpenAI, Piper local, mock hoặc FPT AI stub |
 | Tìm kiếm địa điểm | Vietmap Search API |
 | Kiểm thử | Pytest |
 | Lint | Ruff |
@@ -69,6 +69,8 @@ DIALOGUE_PROVIDER=agent
 LLM_PROVIDER=openai
 OPENAI_DIALOGUE_MODEL=gpt-4o-mini
 
+STT_ENABLED=true
+TTS_ENABLED=true
 STT_PROVIDER=zipformer
 TTS_PROVIDER=openai
 MAP_PROVIDER=vietmap
@@ -79,7 +81,9 @@ Các lựa chọn provider:
 | Biến | Giá trị hỗ trợ |
 | --- | --- |
 | `STT_PROVIDER` | `zipformer`, `openai`, `mock` |
-| `TTS_PROVIDER` | `openai`, `mock`, `fpt_ai` |
+| `TTS_PROVIDER` | `openai`, `piper`, `mock`, `fpt_ai` |
+| `STT_ENABLED` | `false` để tắt các endpoint voice/transcribe |
+| `TTS_ENABLED` | `false` để bỏ qua sinh audio nhưng vẫn trả text |
 | `DIALOGUE_PROVIDER` | `agent` |
 | `LLM_PROVIDER` | `openai` |
 | `MAP_PROVIDER` | `vietmap` |
@@ -91,7 +95,30 @@ STT_PROVIDER=mock
 TTS_PROVIDER=mock
 ```
 
+Để chỉ test luồng chat text mà không chạy STT/TTS:
+
+```env
+STT_ENABLED=false
+TTS_ENABLED=false
+```
+
 Dialogue thật vẫn cần `OPENAI_API_KEY`; tìm kiếm địa điểm thật vẫn cần `VIETMAP_API_KEY`.
+
+Để dùng model TTS local trong `tmp\tts`, cài runtime Piper rồi đổi provider:
+
+```powershell
+python -m pip install -e ".[local-tts]"
+```
+
+```env
+TTS_PROVIDER=piper
+TTS_PIPER_MODEL_PATH=tmp/tts/huongly.onnx
+TTS_PIPER_CONFIG_PATH=tmp/tts/config.json
+TTS_PIPER_USE_CUDA=false
+```
+
+Model Piper cần `espeak-ng`. Nếu import/chạy Piper báo thiếu phonemizer hoặc espeak trên Windows,
+hãy cài `espeak-ng` và đảm bảo binary/thư viện của nó nằm trong `PATH`, rồi khởi động lại server.
 
 Hướng dẫn tải và cấu hình model Zipformer nằm trong [docs/developer-guide.md](docs/developer-guide.md).
 
@@ -154,7 +181,7 @@ Response chứa câu trả lời của trợ lý, thông tin còn thiếu, trạ
 ├── src/
 │   ├── api/                    # FastAPI routes
 │   ├── core/                   # Cấu hình và logging
-│   ├── dialogue/               # Agent, state và booking mock
+│   ├── dialogue/               # Action selector/policy/executor, state và booking mock
 │   ├── llm/                    # LLM provider
 │   ├── prompts/                # System prompts
 │   ├── schemas/                # Request/response models
