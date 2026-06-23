@@ -9,7 +9,15 @@ description = "Vietnamese voice-based mock ride booking assistant."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 license = { text = "MIT" }
-dependencies = []
+dependencies = [
+    "fastapi>=0.115",
+    "imageio-ffmpeg>=0.6",
+    "numpy>=2.0",
+    "openai>=1.0",
+    "python-dotenv>=1.0",
+    "sherpa-onnx>=1.13",
+    "uvicorn>=0.30",
+]
 
 [project.optional-dependencies]
 local-tts = [
