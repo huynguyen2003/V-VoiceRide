@@ -9,7 +9,7 @@ from speech import (
     is_text_to_speech_enabled,
 )
 from speech.speech_to_text import ZipformerSpeechToTextError, ZipformerSpeechToTextService
-from speech.text_to_speech import FPTAITextToSpeechService
+from speech.text_to_speech import FPTAITextToSpeechService, PiperTextToSpeechService
 
 
 def test_mock_speech_to_text_returns_speech_text() -> None:
@@ -58,6 +58,12 @@ def test_speech_factories_choose_stt_and_tts_independently(monkeypatch) -> None:
 
     assert isinstance(create_speech_to_text_service(), ZipformerSpeechToTextService)
     assert isinstance(create_text_to_speech_service(), FPTAITextToSpeechService)
+
+
+def test_speech_factory_can_choose_piper_tts(monkeypatch) -> None:
+    monkeypatch.setenv("TTS_PROVIDER", "piper")
+
+    assert isinstance(create_text_to_speech_service(), PiperTextToSpeechService)
 
 
 def test_speech_factory_defaults_to_zipformer(monkeypatch) -> None:

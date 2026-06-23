@@ -3,7 +3,8 @@ import os
 from .speech_to_text import MockSpeechToTextService, OpenAISpeechToTextService
 from .speech_to_text import SpeechToTextService, ZipformerSpeechToTextService
 from .text_to_speech import FPTAITextToSpeechService, MockTextToSpeechService
-from .text_to_speech import OpenAITextToSpeechService, TextToSpeechService
+from .text_to_speech import OpenAITextToSpeechService, PiperTextToSpeechService
+from .text_to_speech import TextToSpeechService
 
 
 def is_speech_to_text_enabled() -> bool:
@@ -32,6 +33,8 @@ def create_text_to_speech_service() -> TextToSpeechService:
         return MockTextToSpeechService()
     if provider == "openai":
         return OpenAITextToSpeechService()
+    if provider == "piper":
+        return PiperTextToSpeechService()
     if provider == "fpt_ai":
         return FPTAITextToSpeechService()
 
