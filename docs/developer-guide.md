@@ -46,7 +46,7 @@ TTS_ENABLED=true
 STT_PROVIDER=zipformer
 TTS_PROVIDER=openai
 
-STT_ZIPFORMER_MODEL_DIR=eval/stt/models/zipformer-30m
+STT_ZIPFORMER_MODEL_DIR=tmp/stt/zipformer-30m
 STT_FFMPEG_PATH=imageio
 STT_MAX_AUDIO_BYTES=10485760
 STT_TIMEOUT_SECONDS=30
@@ -157,16 +157,16 @@ git clone https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h tmp\Zipformer-30M
 Tạo thư mục model local trong project:
 
 ```powershell
-New-Item -ItemType Directory -Force eval\stt\models\zipformer-30m
+New-Item -ItemType Directory -Force tmp\stt\zipformer-30m
 ```
 
 Copy đúng 4 file app cần:
 
 ```powershell
-Copy-Item tmp\Zipformer-30M-RNNT-6000h\encoder-epoch-20-avg-10.int8.onnx eval\stt\models\zipformer-30m\
-Copy-Item tmp\Zipformer-30M-RNNT-6000h\decoder-epoch-20-avg-10.int8.onnx eval\stt\models\zipformer-30m\
-Copy-Item tmp\Zipformer-30M-RNNT-6000h\joiner-epoch-20-avg-10.int8.onnx eval\stt\models\zipformer-30m\
-Copy-Item tmp\Zipformer-30M-RNNT-6000h\config.json eval\stt\models\zipformer-30m\
+Copy-Item tmp\Zipformer-30M-RNNT-6000h\encoder-epoch-20-avg-10.int8.onnx tmp\stt\zipformer-30m\
+Copy-Item tmp\Zipformer-30M-RNNT-6000h\decoder-epoch-20-avg-10.int8.onnx tmp\stt\zipformer-30m\
+Copy-Item tmp\Zipformer-30M-RNNT-6000h\joiner-epoch-20-avg-10.int8.onnx tmp\stt\zipformer-30m\
+Copy-Item tmp\Zipformer-30M-RNNT-6000h\config.json tmp\stt\zipformer-30m\
 ```
 
 ### Cách 2: Tải thủ công từ Hugging Face
@@ -180,7 +180,7 @@ https://huggingface.co/hynt/Zipformer-30M-RNNT-6000h/tree/main
 Tải thủ công 4 file sau và đặt vào:
 
 ```text
-eval/stt/models/zipformer-30m/
+tmp/stt/zipformer-30m/
   config.json
   encoder-epoch-20-avg-10.int8.onnx
   decoder-epoch-20-avg-10.int8.onnx
@@ -190,7 +190,7 @@ eval/stt/models/zipformer-30m/
 Kiểm tra đủ file:
 
 ```powershell
-$modelDir = "eval\stt\models\zipformer-30m"
+$modelDir = "tmp\stt\zipformer-30m"
 $required = @(
   "config.json",
   "encoder-epoch-20-avg-10.int8.onnx",
@@ -215,7 +215,7 @@ Cấu hình `.env` tối thiểu cho Zipformer:
 
 ```env
 STT_PROVIDER=zipformer
-STT_ZIPFORMER_MODEL_DIR=eval/stt/models/zipformer-30m
+STT_ZIPFORMER_MODEL_DIR=tmp/stt/zipformer-30m
 STT_FFMPEG_PATH=imageio
 STT_MAX_AUDIO_BYTES=10485760
 STT_TIMEOUT_SECONDS=30
