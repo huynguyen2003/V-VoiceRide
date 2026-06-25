@@ -13,6 +13,11 @@ from schemas import SpeechAudio, SpeechText
 from .base import TextToSpeechService
 
 
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_PIPER_MODEL_PATH = "tmp/tts/vi_VN-vais1000-medium.onnx"
+DEFAULT_PIPER_CONFIG_PATH = "tmp/tts/vi_VN-vais1000-medium.onnx.json"
+
+
 class PiperTextToSpeechService(TextToSpeechService):
     def __init__(
         self,
@@ -20,9 +25,11 @@ class PiperTextToSpeechService(TextToSpeechService):
         config_path: str | None = None,
         use_cuda: bool | None = None,
     ) -> None:
-        self._model_path = Path(model_path or os.getenv("TTS_PIPER_MODEL_PATH", "tmp/tts/huongly.onnx"))
-        self._config_path = Path(
-            config_path or os.getenv("TTS_PIPER_CONFIG_PATH", "tmp/tts/config.json")
+        self._model_path = _resolve_project_path(
+            model_path or os.getenv("TTS_PIPER_MODEL_PATH", DEFAULT_PIPER_MODEL_PATH)
+        )
+        self._config_path = _resolve_project_path(
+            config_path or os.getenv("TTS_PIPER_CONFIG_PATH", DEFAULT_PIPER_CONFIG_PATH)
         )
         self._use_cuda = use_cuda if use_cuda is not None else _env_flag("TTS_PIPER_USE_CUDA")
 
@@ -78,3 +85,10 @@ def _create_synthesis_config() -> Any:
 
 def _env_flag(name: str) -> bool:
     return os.getenv(name, "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _resolve_project_path(path: str) -> Path:
+    resolved_path = Path(path)
+    if resolved_path.is_absolute():
+        return resolved_path
+    return PROJECT_ROOT / resolved_path
