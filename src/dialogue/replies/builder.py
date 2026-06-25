@@ -3,16 +3,13 @@ from schemas import ConversationReply, DialogueState
 from dialogue.workflows.context import get_missing_booking_fields
 from dialogue.workflows.result import DialogueExecutionResult
 
-from .templates import (
-    confirmed_message,
-    confirmation_declined_message,
-    confirmation_message,
-    missing_field_reply,
-    with_slot_update_message,
-)
+from .templates import ReplyCatalog
 
 
 class DialogueReplyBuilder:
+    def __init__(self, catalog: ReplyCatalog | None = None) -> None:
+        self._catalog = catalog or ReplyCatalog()
+
     def build(self, result: DialogueExecutionResult) -> ConversationReply:
         context = result.context
         missing_fields = get_missing_booking_fields(context)
@@ -30,7 +27,7 @@ class DialogueReplyBuilder:
         if result.outcome == "confirmation_declined":
             return self._reply(
                 result,
-                confirmation_declined_message(),
+                self._catalog.confirmation_declined(),
                 "confirmation_declined",
                 [],
             )
@@ -38,7 +35,7 @@ class DialogueReplyBuilder:
         if result.outcome == "booking_confirmed" and context.booking:
             return self._reply(
                 result,
-                confirmed_message(context.booking),
+                self._catalog.confirmed(context.booking),
                 "booking_confirmed",
                 [],
                 ready_for_confirmation=True,
@@ -46,8 +43,8 @@ class DialogueReplyBuilder:
             )
 
         if missing_fields:
-            template = missing_field_reply(missing_fields[0])
-            message = with_slot_update_message(template.message, result.slot_changes)
+            template = self._catalog.missing_field(missing_fields[0])
+            message = self._catalog.with_slot_update(template.message, result.slot_changes)
             return self._reply(
                 result,
                 message,
@@ -58,8 +55,8 @@ class DialogueReplyBuilder:
 
         context.state = DialogueState.AWAITING_CONFIRMATION
         context.confirmation_revision = context.draft_revision
-        message = with_slot_update_message(
-            confirmation_message(context.slots),
+        message = self._catalog.with_slot_update(
+            self._catalog.confirmation(context.slots),
             result.slot_changes,
         )
         return self._reply(
@@ -73,13 +70,8 @@ class DialogueReplyBuilder:
     def invalid_action(self, result: DialogueExecutionResult) -> ConversationReply:
         if result.message:
             return self.build(result)
-        context = result.context
-        if context.state == DialogueState.SELECTING_FIELD_TO_CHANGE:
-            result.message = confirmation_declined_message()
-        elif context.state == DialogueState.CLARIFYING_LOCATION:
-            result.message = "Tôi chưa nhận ra lựa chọn địa điểm đó. Bạn vui lòng thử lại."
-        else:
-            result.message = "Tôi chưa hiểu yêu cầu. Bạn vui lòng nói rõ hơn."
+
+        result.message = self._catalog.unsupported(result.context.state, result.reason)
         return self.build(result)
 
     @staticmethod

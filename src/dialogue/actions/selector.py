@@ -8,7 +8,11 @@ from schemas import ConversationContext, ConversationTurn
 
 from dialogue.workflows.context import slot_display
 
-from .models import DialogueAction, DialogueActionEnvelope, UnsupportedAction
+from .models import (
+    DialogueAction,
+    DialogueActionEnvelope,
+    UnsupportedAction,
+)
 
 
 class DialogueActionSelector(Protocol):
