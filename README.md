@@ -1,3 +1,12 @@
+---
+title: V-VoiceRide
+emoji: 🎙️
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+---
+
 # V-VoiceRide
 
 V-VoiceRide là ứng dụng web mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. Sản phẩm hướng đến người lớn tuổi, người có thị lực kém và người gặp khó khăn khi thao tác trên các ứng dụng gọi xe truyền thống.
@@ -112,8 +121,8 @@ python -m pip install -e ".[local-tts]"
 
 ```env
 TTS_PROVIDER=piper
-TTS_PIPER_MODEL_PATH=tmp/tts/huongly.onnx
-TTS_PIPER_CONFIG_PATH=tmp/tts/config.json
+TTS_PIPER_MODEL_PATH=tmp/tts/vi_VN-vais1000-medium.onnx
+TTS_PIPER_CONFIG_PATH=tmp/tts/vi_VN-vais1000-medium.onnx.json
 TTS_PIPER_USE_CUDA=false
 ```
 
