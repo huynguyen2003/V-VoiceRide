@@ -82,6 +82,8 @@ Schema chính:
 
 Không commit database local, dump dữ liệu thật hoặc secret.
 
+Nếu cần hướng dẫn riêng cho teammate setup `.env` và dùng chung Supabase, xem [env-and-supabase-setup.md](env-and-supabase-setup.md).
+
 ## 3. Auth, email verification và admin seed
 
 Auth v1 tự quản lý trong backend:

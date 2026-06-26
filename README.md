@@ -113,6 +113,8 @@ Production có thể dùng Supabase Postgres:
 - Set `PUBLIC_APP_URL` thành domain thật để email verification link không trỏ về `127.0.0.1`.
 - Set `AUTH_COOKIE_SECURE=true` khi chạy HTTPS production.
 
+Hướng dẫn chi tiết để teammate setup `.env` và dùng chung Supabase nằm ở [docs/env-and-supabase-setup.md](docs/env-and-supabase-setup.md).
+
 ## Route chính
 
 | Method | Endpoint | Quyền | Mục đích |
