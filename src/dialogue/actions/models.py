@@ -75,6 +75,10 @@ class UnsupportedAction(DialogueActionModel):
     reason: str = "unclear_request"
 
 
+class StartBookingAction(DialogueActionModel):
+    action: Literal["start_booking"] = "start_booking"
+
+
 DialogueAction: TypeAlias = Annotated[
     (
         UpdateBookingSlotsAction
@@ -86,6 +90,7 @@ DialogueAction: TypeAlias = Annotated[
         | ChangeBookingFieldAction
         | ConfirmBookingAction
         | RejectConfirmationAction
+        | StartBookingAction
         | UnsupportedAction
     ),
     Field(discriminator="action"),

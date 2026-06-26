@@ -1,5 +1,7 @@
 from .builder import DialogueReplyBuilder
 from .templates import (
+    ReplyCatalog,
+    ReplyTemplate,
     clarify_location_message,
     confirmed_message,
     confirmation_declined_message,
@@ -12,6 +14,8 @@ from .templates import (
 
 __all__ = [
     "DialogueReplyBuilder",
+    "ReplyCatalog",
+    "ReplyTemplate",
     "clarify_location_message",
     "confirmed_message",
     "confirmation_declined_message",

@@ -1,6 +1,6 @@
 # Developer Guide V-VoiceRide
 
-Guide này mô tả cách setup nhánh có DB production, auth/RBAC, Admin dashboard và conversation persistence.
+Guide này mô tả cách setup, chạy, test và deploy nhánh có DB production, auth/RBAC, Admin dashboard và conversation persistence.
 
 ## 1. Setup local
 
@@ -9,7 +9,7 @@ Yêu cầu:
 - Python 3.11.x
 - PowerShell
 - Docker Desktop hoặc Postgres local tương đương
-- OpenAI key nếu chạy dialogue thật
+- OpenAI key nếu chạy dialogue/STT/TTS thật
 - Vietmap key nếu chạy location search thật
 
 Lệnh setup:
@@ -19,20 +19,15 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
-copy .env.example .env
+Copy-Item .env.example .env
 docker compose up -d postgres mailpit
 python -m alembic upgrade head
-```
-
-Chạy app:
-
-```powershell
 python -m uvicorn app:app --app-dir src --reload --host 127.0.0.1 --port 8000
 ```
 
 Mở:
 
-- App: `http://127.0.0.1:8000`
+- App/login: `http://127.0.0.1:8000`
 - Swagger: `http://127.0.0.1:8000/docs`
 - Mailpit inbox: `http://127.0.0.1:8025`
 
@@ -87,7 +82,7 @@ Schema chính:
 
 Không commit database local, dump dữ liệu thật hoặc secret.
 
-## 3. Auth, email verification và Admin seed
+## 3. Auth, email verification và admin seed
 
 Auth v1 tự quản lý trong backend:
 
@@ -96,14 +91,10 @@ Auth v1 tự quản lý trong backend:
 - Public registration luôn tạo role `user`.
 - User phải verify email trước khi login.
 - Verification link dùng `PUBLIC_APP_URL` nếu biến này được set; nếu không, app dùng host của request.
-- Click verification link thành công sẽ redirect về `/?verified=1`, không trả JSON thô.
+- Click verification link thành công redirect về `/?verified=1`, không trả JSON thô.
 - Login tạo opaque session token; DB chỉ lưu token hash.
 - Cookie session `HttpOnly`, `SameSite=Strict`.
-- Production HTTPS phải set:
-
-```env
-AUTH_COOKIE_SECURE=true
-```
+- Production HTTPS phải set `AUTH_COOKIE_SECURE=true`.
 
 Biến auth/email:
 
@@ -152,7 +143,7 @@ Quy tắc:
 - Nếu email đã là admin: bỏ qua, không tạo trùng, không tự đổi password.
 - Nếu email đã là user thường: startup fail để tránh âm thầm nâng quyền.
 - Không có public admin signup.
-- Đổi password admin bằng cách đổi `ADMIN_USERS_JSON` không update admin đã tồn tại; cần thao tác DB/manual migration riêng nếu muốn reset.
+- Đổi password admin bằng cách đổi `ADMIN_USERS_JSON` không update admin đã tồn tại; cần reset thủ công trong DB.
 
 ## 4. Phân quyền route
 
@@ -200,11 +191,7 @@ CSRF:
 
 - Login trả `csrf_token` và set readable CSRF cookie.
 - Frontend lưu token trong `sessionStorage`.
-- Protected POST/PATCH gửi header:
-
-```http
-X-CSRF-Token: <token>
-```
+- Protected POST/PATCH gửi header `X-CSRF-Token`.
 
 ## 5. Conversation và booking persistence
 
@@ -272,6 +259,15 @@ TTS_ENABLED=true
 STT_PROVIDER=zipformer
 TTS_PROVIDER=openai
 
+STT_ZIPFORMER_MODEL_DIR=tmp/stt/zipformer-30m
+STT_FFMPEG_PATH=imageio
+STT_MAX_AUDIO_BYTES=10485760
+STT_TIMEOUT_SECONDS=30
+
+OPENAI_STT_MODEL=gpt-4o-mini-transcribe
+OPENAI_TTS_MODEL=gpt-4o-mini-tts
+OPENAI_TTS_VOICE=alloy
+
 DIALOGUE_PROVIDER=agent
 LLM_PROVIDER=openai
 OPENAI_DIALOGUE_MODEL=gpt-4o-mini
@@ -292,7 +288,7 @@ Dialogue thật vẫn cần `OPENAI_API_KEY`. Location search thật cần `VIET
 Zipformer local cần các file model trong:
 
 ```text
-eval/stt/models/zipformer-30m/
+tmp/stt/zipformer-30m/
   config.json
   encoder-epoch-20-avg-10.int8.onnx
   decoder-epoch-20-avg-10.int8.onnx
@@ -301,7 +297,25 @@ eval/stt/models/zipformer-30m/
 
 Không commit model/audio/dataset vào Git.
 
-## 8. Test và quality gates
+## 8. Deploy Cloud Run
+
+Repo có:
+
+- `Dockerfile`
+- `.dockerignore`
+- `infra/*.tf`
+- [deploy-gcp-cloud-run.md](deploy-gcp-cloud-run.md)
+
+Checklist production:
+
+- Build image từ root repo.
+- Chạy `alembic upgrade head` với `DATABASE_URL` production trước khi traffic chạy vào revision mới.
+- Set `PUBLIC_APP_URL` bằng URL Cloud Run/custom domain.
+- Set `AUTH_COOKIE_SECURE=true` nếu dùng HTTPS.
+- Set SMTP thật nếu muốn gửi verification email production.
+- Lưu secret trong Secret Manager hoặc secret store của nền tảng deploy; không commit secret.
+
+## 9. Test và quality gates
 
 Chạy:
 
@@ -311,9 +325,7 @@ Chạy:
 .\.venv\Scripts\python.exe -m compileall src tests migrations
 ```
 
-Test suite hiện dùng DB test tạm để chạy nhanh. Production/dev runtime vẫn dùng `DATABASE_URL`.
-
-Nếu muốn smoke test migration với Postgres local:
+Smoke test migration với Postgres local:
 
 ```powershell
 $env:DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/vvoiceride"
@@ -329,7 +341,7 @@ compileall: OK
 alembic upgrade head: OK
 ```
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 `relation "users" does not exist`
 
@@ -353,11 +365,4 @@ Email verify trỏ về `127.0.0.1`
 CSRF 403
 
 - Gọi `/auth/csrf` sau login.
-- Gửi header `X-CSRF-Token`.
-- Nếu logout/login lại, lấy token mới.
-
-Supabase connection fail khi deploy
-
-- Kiểm tra host deploy hỗ trợ IPv6/direct connection hay cần Supabase pooler.
-- Đảm bảo `DATABASE_URL` dùng driver `postgresql+psycopg://...`.
-- Chạy migration trước khi start app.
+- Đảm bảo frontend gửi header `X-CSRF-Token`.

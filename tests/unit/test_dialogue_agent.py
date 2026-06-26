@@ -5,6 +5,8 @@ from dialogue import (
     RefineLocationAction,
     RejectConfirmationAction,
     SelectLocationAction,
+    StartBookingAction,
+    UnsupportedAction,
     UpdateDestinationAction,
     UpdatePickupAction,
     UpdateVehicleTypeAction,
@@ -112,10 +114,73 @@ def test_agent_asks_for_missing_destination() -> None:
 
     assert reply.context.slots.pickup == "VinUni"
     assert reply.missing_fields == ["destination", "vehicle_type"]
-    assert reply.assistant_message == "Bạn muốn đi đến đâu?"
+    assert reply.assistant_message == "Bạn muốn đi đến đâu ạ?"
     assert reply.reply_type == "ask_missing_field"
     assert reply.audio_key == "ask_destination"
-    assert reply.tts_text == "Bạn muốn đi đến đâu?"
+    assert reply.tts_text == "Bạn muốn đi đến đâu ạ?"
+
+
+def test_agent_greets_without_invalid_request_message() -> None:
+    agent = BookingDialogueAgent(FakeActionSelector(UnsupportedAction(reason="greeting")))
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="xin chào",
+        )
+    )
+
+    assert reply.reply_type == "invalid_action"
+    assert reply.assistant_message == "Xin chào, mình là trợ lý đặt xe. Bạn cần mình hỗ trợ gì ạ?"
+
+
+def test_agent_keeps_location_choice_context_when_user_greets_mid_clarification() -> None:
+    from schemas import PendingLocationResolution
+
+    context = ConversationContext(
+        session_id="session-1",
+        state=DialogueState.CLARIFYING_LOCATION,
+        pending_location=PendingLocationResolution(
+            field_name="destination",
+            original_text="Mỹ Đình",
+            candidates=[
+                candidate("1 Mỹ Đình"),
+                candidate("125a Mỹ Đình"),
+            ],
+        ),
+    )
+    agent = BookingDialogueAgent(
+        FakeActionSelector(UnsupportedAction(reason="greeting"))
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="xin chào",
+            context=context,
+        )
+    )
+
+    assert reply.reply_type == "invalid_action"
+    assert reply.context.state == DialogueState.CLARIFYING_LOCATION
+    assert reply.context.pending_location is not None
+    assert "lựa chọn địa điểm" in reply.assistant_message
+    assert "Xin chào" not in reply.assistant_message
+
+
+def test_agent_starts_booking_by_asking_first_missing_field() -> None:
+    agent = BookingDialogueAgent(FakeActionSelector(StartBookingAction()))
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="Tôi muốn đặt xe",
+        )
+    )
+
+    assert reply.reply_type == "ask_missing_field"
+    assert reply.missing_fields == ["pickup", "destination", "vehicle_type"]
+    assert reply.assistant_message == "Bạn muốn được đón ở đâu ạ?"
 
 
 def test_agent_requests_specific_address_for_personal_pickup_reference() -> None:
@@ -166,7 +231,7 @@ def test_agent_uses_extractor_result_for_short_answer() -> None:
 
     assert reply.context.slots.destination == "Bệnh viện Bạch Mai"
     assert reply.missing_fields == ["vehicle_type"]
-    assert reply.assistant_message == "Bạn muốn đi loại xe nào?"
+    assert reply.assistant_message == "Bạn muốn đi bằng loại xe nào ạ?"
     assert reply.audio_key == "ask_vehicle_type"
 
 
@@ -191,7 +256,7 @@ def test_agent_confirms_changed_destination_before_asking_missing_pickup() -> No
     assert reply.context.slots.destination == "Bệnh viện Việt Đức"
     assert reply.missing_fields == ["pickup", "vehicle_type"]
     assert reply.assistant_message == (
-        "Tôi đã cập nhật điểm đến thành Bệnh viện Việt Đức. Bạn muốn đón ở đâu?"
+        "Mình đã ghi nhận điểm đến là Bệnh viện Việt Đức. Bạn muốn được đón ở đâu ạ?"
     )
     assert reply.tts_text == reply.assistant_message
     assert reply.audio_key == "ask_pickup"
@@ -220,8 +285,8 @@ def test_agent_confirms_changed_vehicle_type_before_confirmation() -> None:
 
     assert reply.context.slots.vehicle_type == "xe máy"
     assert reply.ready_for_confirmation is True
-    assert reply.assistant_message.startswith("Tôi đã cập nhật loại xe thành xe máy.")
-    assert "Bạn xác nhận đặt xe chứ?" in reply.assistant_message
+    assert reply.assistant_message.startswith("Mình đã ghi nhận loại xe là xe máy.")
+    assert "Bạn xác nhận giúp mình nhé?" in reply.assistant_message
 
 
 def test_agent_ignores_existing_resolved_location_when_user_provides_vehicle_type() -> None:
@@ -439,7 +504,7 @@ def test_agent_accepts_refined_location_text_when_pending_candidates_are_wrong()
     assert reply.context.slots.destination.name == "VinUniversity"
     assert reply.missing_fields == ["vehicle_type"]
     assert reply.assistant_message.startswith(
-        "Tôi đã cập nhật điểm đón thành Bệnh viện Bạch Mai, Hà Nội."
+        "Mình đã ghi nhận điểm đón là Bệnh viện Bạch Mai, Hà Nội."
     )
 
 
@@ -649,7 +714,7 @@ def test_agent_confirms_booking() -> None:
     assert reply.context.booking.vehicle_type == "xe 4 chỗ"
     assert reply.context.booking.status == "confirmed"
     assert reply.reply_type == "booking_confirmed"
-    assert "Booking mock đã được tạo." in reply.assistant_message
+    assert "Mình đã tạo booking thử nghiệm cho bạn." in reply.assistant_message
     assert "Mã booking: BK-" in reply.assistant_message
     assert "Trạng thái: confirmed." in reply.assistant_message
 
@@ -688,9 +753,9 @@ def test_agent_handles_declined_confirmation_without_repeating_confirmation() ->
     assert reply.reply_type == "confirmation_declined"
     assert reply.missing_fields == []
     assert reply.assistant_message == (
-        "Bạn muốn thay đổi thông tin nào: điểm đón, điểm đến hay loại xe?"
+        "Bạn muốn mình sửa thông tin nào: điểm đón, điểm đến hay loại xe?"
     )
-    assert "Bạn xác nhận đặt xe chứ?" not in reply.assistant_message
+    assert "Bạn xác nhận giúp mình nhé?" not in reply.assistant_message
 
 
 def test_agent_reopens_destination_after_declined_confirmation_prompt() -> None:
@@ -895,7 +960,7 @@ def test_agent_accepts_new_destination_after_declined_confirmation_prompt() -> N
     assert reply.context.slots.destination == "Bệnh viện Bạch Mai"
     assert reply.reply_type == "confirm_booking_details"
     assert reply.ready_for_confirmation is True
-    assert "Bạn xác nhận đặt xe chứ?" in reply.assistant_message
+    assert "Bạn xác nhận giúp mình nhé?" in reply.assistant_message
 
 
 def test_agent_does_not_create_second_booking_when_user_reconfirms_after_confirmation() -> None:

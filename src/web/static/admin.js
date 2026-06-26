@@ -14,11 +14,13 @@ async function ensureAdminSession() {
     window.location.href = "/";
     return;
   }
+
   const user = await response.json();
   if (user.role !== "admin") {
     window.location.href = "/app";
     return;
   }
+
   accountInfo.textContent = `${user.display_name} · ${user.email}`;
   await ensureCsrfToken();
 }
@@ -27,11 +29,13 @@ async function ensureCsrfToken() {
   if (csrfToken) {
     return csrfToken;
   }
+
   const response = await fetch("/auth/csrf");
   if (!response.ok) {
     window.location.href = "/";
     return "";
   }
+
   const data = await response.json();
   csrfToken = data.csrf_token;
   sessionStorage.setItem("vvr_csrf_token", csrfToken);
@@ -94,6 +98,7 @@ function renderUsers(users) {
     usersTable.append(emptyRow(7, "Chưa có user."));
     return;
   }
+
   users.forEach((user) => {
     const row = document.createElement("tr");
     row.append(
@@ -104,6 +109,7 @@ function renderUsers(users) {
       cell(user.disabled_at ? "yes" : "no"),
       cell(dateDisplay(user.created_at)),
     );
+
     const actionCell = document.createElement("td");
     if (user.role === "user") {
       const button = document.createElement("button");
@@ -120,6 +126,7 @@ function renderUsers(users) {
     } else {
       actionCell.textContent = "—";
     }
+
     row.append(actionCell);
     usersTable.append(row);
   });
@@ -131,6 +138,7 @@ function renderBookings(bookings) {
     bookingsTable.append(emptyRow(8, "Chưa có booking."));
     return;
   }
+
   bookings.forEach((booking) => {
     const row = document.createElement("tr");
     row.append(
@@ -142,6 +150,7 @@ function renderBookings(bookings) {
       cell(booking.status),
       cell(dateDisplay(booking.created_at)),
     );
+
     const actionCell = document.createElement("td");
     if (booking.status === "confirmed") {
       ["cancelled", "completed"].forEach((status) => {
@@ -158,6 +167,7 @@ function renderBookings(bookings) {
     } else {
       actionCell.textContent = "—";
     }
+
     row.append(actionCell);
     bookingsTable.append(row);
   });
@@ -169,6 +179,7 @@ function renderAudit(logs) {
     auditTable.append(emptyRow(4, "Chưa có audit log."));
     return;
   }
+
   logs.forEach((log) => {
     const row = document.createElement("tr");
     row.append(

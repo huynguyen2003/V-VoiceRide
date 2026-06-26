@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from schemas import SpeechAudio, SpeechText
@@ -64,6 +66,17 @@ def test_speech_factory_can_choose_piper_tts(monkeypatch) -> None:
     monkeypatch.setenv("TTS_PROVIDER", "piper")
 
     assert isinstance(create_text_to_speech_service(), PiperTextToSpeechService)
+
+
+def test_piper_tts_defaults_to_current_local_model(monkeypatch) -> None:
+    monkeypatch.delenv("TTS_PIPER_MODEL_PATH", raising=False)
+    monkeypatch.delenv("TTS_PIPER_CONFIG_PATH", raising=False)
+    project_root = Path(__file__).resolve().parents[2]
+
+    service = PiperTextToSpeechService()
+
+    assert service._model_path == project_root / "tmp/tts/vi_VN-vais1000-medium.onnx"
+    assert service._config_path == project_root / "tmp/tts/vi_VN-vais1000-medium.onnx.json"
 
 
 def test_speech_factory_defaults_to_zipformer(monkeypatch) -> None:

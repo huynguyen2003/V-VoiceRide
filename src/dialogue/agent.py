@@ -1,5 +1,6 @@
 import logging
 
+from core import log_event
 from schemas import ConversationContext, ConversationReply, ConversationTurn, DialogueState
 
 from .actions import (
@@ -38,10 +39,11 @@ class BookingDialogueAgent:
         allowed = self._policy.is_allowed(action, context)
 
         if not allowed:
+            result = DialogueExecutionResult(context=context, outcome="invalid_action")
             reply = self._reply_builder.invalid_action(
-                DialogueExecutionResult(context=context, outcome="invalid_action")
+                result
             )
-            _log_decision(context, state_before, action.action, allowed)
+            _log_decision(context, state_before, action.action, allowed, result)
             return reply
 
         result = self._executor.execute(action, context)
@@ -49,7 +51,7 @@ class BookingDialogueAgent:
             reply = self._reply_builder.invalid_action(result)
         else:
             reply = self._reply_builder.build(result)
-        _log_decision(context, state_before, action.action, allowed)
+        _log_decision(context, state_before, action.action, allowed, result)
         return reply
 
 
@@ -58,16 +60,21 @@ def _log_decision(
     state_before: DialogueState,
     proposed_action: str,
     allowed: bool,
+    result: DialogueExecutionResult,
 ) -> None:
-    logger.info(
+    booking_id = context.booking.booking_id if context.booking else None
+    log_event(
+        logger,
+        "dialogue_action_decision",
         "Dialogue action decision",
-        extra={
-            "session_id": context.session_id,
-            "state_before": state_before.value,
-            "proposed_action": proposed_action,
-            "allowed": allowed,
-            "state_after": context.state.value,
-            "draft_revision": context.draft_revision,
-            "confirmation_revision": context.confirmation_revision,
-        },
+        session_id=context.session_id,
+        state_before=state_before.value,
+        proposed_action=proposed_action,
+        allowed=allowed,
+        outcome=result.outcome,
+        state_after=context.state.value,
+        draft_revision=context.draft_revision,
+        confirmation_revision=context.confirmation_revision,
+        slot_changes=result.slot_changes,
+        booking_id=booking_id,
     )

@@ -23,6 +23,15 @@ eval/
 PM.xlsx
 tmp/
 
+# Terraform local state
+infra/.terraform/
+infra/.terraform.lock.hcl
+infra/terraform.tfstate
+infra/terraform.tfstate.*
+infra/terraform.tfvars
+infra/*.tfvars
+!infra/*.tfvars.example
+
 # OS
 .DS_Store
 

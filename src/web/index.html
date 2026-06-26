@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>V-VoiceRide Login</title>
     <link rel="stylesheet" href="/static/styles.css" />
-    <script src="/static/auth.js?v=prod-db-1" defer></script>
+    <script src="/static/auth.js?v=prod-db-deploy-1" defer></script>
   </head>
   <body>
     <main class="app-shell auth-shell">
@@ -14,8 +14,8 @@
           <p class="eyebrow">Production auth</p>
           <h1>V-VoiceRide</h1>
           <p class="hero-copy">
-            Đăng nhập để đặt xe mô phỏng bằng giọng nói. Tài khoản mới cần xác minh email trước
-            khi đăng nhập.
+            Đăng nhập để đặt xe mô phỏng bằng giọng nói. Tài khoản mới cần xác minh email
+            trước khi đăng nhập.
           </p>
         </div>
         <div class="hero-badge">
@@ -36,7 +36,13 @@
           </label>
           <label>
             Mật khẩu
-            <input name="password" autocomplete="current-password" type="password" minlength="8" required />
+            <input
+              name="password"
+              autocomplete="current-password"
+              type="password"
+              minlength="8"
+              required
+            />
           </label>
           <button class="primary-button" type="submit">Đăng nhập</button>
           <p id="loginStatus" class="form-status" role="status"></p>
@@ -55,7 +61,14 @@
           </label>
           <label>
             Mật khẩu
-            <input name="password" autocomplete="new-password" type="password" minlength="8" maxlength="128" required />
+            <input
+              name="password"
+              autocomplete="new-password"
+              type="password"
+              minlength="8"
+              maxlength="128"
+              required
+            />
           </label>
           <button class="primary-button" type="submit">Đăng ký</button>
           <p id="registerStatus" class="form-status" role="status"></p>

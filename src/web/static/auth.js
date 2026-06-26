@@ -40,6 +40,7 @@ function renderPageStatusFromQuery() {
   if (!verifyError) {
     return;
   }
+
   const messages = {
     expired: "Link xác minh đã hết hạn. Hãy gửi lại email xác minh.",
     invalid: "Link xác minh không hợp lệ hoặc đã được sử dụng.",

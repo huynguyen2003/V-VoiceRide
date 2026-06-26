@@ -21,7 +21,7 @@ def load_zipformer_config(
 ) -> ZipformerConfig:
     return ZipformerConfig(
         model_dir=Path(
-            model_dir or os.getenv("STT_ZIPFORMER_MODEL_DIR", "eval/stt/models/zipformer-30m")
+            model_dir or os.getenv("STT_ZIPFORMER_MODEL_DIR", "tmp/stt/zipformer-30m")
         ),
         ffmpeg_path=ffmpeg_path or os.getenv("STT_FFMPEG_PATH", "imageio"),
         timeout_seconds=timeout_seconds or int(os.getenv("STT_TIMEOUT_SECONDS", "30")),

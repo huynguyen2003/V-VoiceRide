@@ -44,4 +44,3 @@ def send_verification_email(to_email: str, verify_url: str) -> None:
             smtp.send_message(message)
     except Exception as exc:
         raise EmailDeliveryError("Could not send verification email.") from exc
-

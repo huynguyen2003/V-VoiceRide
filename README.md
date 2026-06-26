@@ -1,18 +1,28 @@
+---
+title: V-VoiceRide
+emoji: 🎙️
+colorFrom: blue
+colorTo: green
+sdk: docker
+app_port: 7860
+---
+
 # V-VoiceRide
 
-V-VoiceRide là web app mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. Backend giữ state machine an toàn cho booking, lưu hội thoại/booking trong database, và phân quyền rõ giữa User/Admin.
+V-VoiceRide là web app mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. Backend quản lý auth/RBAC, state hội thoại, booking và admin dashboard bằng PostgreSQL.
 
-## Tính năng hiện có
+## Tính năng chính
 
 - Đăng ký, xác minh email, đăng nhập, đăng xuất bằng session cookie `HttpOnly`.
 - RBAC 2 role: `user` dùng app đặt xe, `admin` dùng dashboard quản trị.
-- Admin bootstrap từ `ADMIN_USERS_JSON`, hỗ trợ nhiều admin và idempotent.
+- Admin bootstrap từ `ADMIN_USERS_JSON`, hỗ trợ nhiều admin, idempotent.
 - Admin dashboard quản lý user, booking status và audit log.
 - Conversation/booking state lưu phía backend theo `(user_id, session_id)`.
-- Client chỉ gửi `session_id` và input; không được gửi `context` làm nguồn sự thật.
-- Booking chỉ persist sau bước xác nhận rõ ràng.
+- Client chỉ gửi `session_id` và input; không gửi `context` làm nguồn sự thật.
+- Booking chỉ persist sau bước xác nhận rõ ràng trong state machine.
 - STT/TTS hỗ trợ Zipformer local, OpenAI, Piper local hoặc mock provider.
 - Location search qua Vietmap.
+- Có Dockerfile và Terraform mẫu để deploy Cloud Run.
 
 ## Stack
 
@@ -24,10 +34,9 @@ V-VoiceRide là web app mô phỏng quy trình đặt xe bằng giọng nói ti�
 | Local DB | Docker Compose Postgres |
 | Auth | Backend-managed email/password, Argon2, opaque sessions, CSRF |
 | Frontend | HTML/CSS/JavaScript thuần |
-| Tests | Pytest |
-| Lint | Ruff |
+| Tests/Lint | Pytest, Ruff |
 
-## Setup nhanh
+## Setup nhanh local
 
 ```powershell
 py -3.11 -m venv .venv
@@ -37,23 +46,31 @@ python -m pip install -e ".[dev]"
 Copy-Item .env.example .env
 docker compose up -d postgres mailpit
 python -m alembic upgrade head
-```
-
-Chạy app:
-
-```powershell
 python -m uvicorn app:app --app-dir src --reload --host 127.0.0.1 --port 8000
 ```
 
 Mở:
 
-- App: <http://127.0.0.1:8000>
+- App/login: <http://127.0.0.1:8000>
 - Swagger: <http://127.0.0.1:8000/docs>
 - Mailpit dev inbox: <http://127.0.0.1:8025>
 
-## Biến môi trường chính
+## Biến môi trường tối thiểu
 
 ```env
+OPENAI_API_KEY=sk-...
+VIETMAP_API_KEY=...
+
+DIALOGUE_PROVIDER=agent
+LLM_PROVIDER=openai
+OPENAI_DIALOGUE_MODEL=gpt-4o-mini
+
+STT_ENABLED=true
+TTS_ENABLED=true
+STT_PROVIDER=zipformer
+TTS_PROVIDER=openai
+MAP_PROVIDER=vietmap
+
 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/vvoiceride
 PUBLIC_APP_URL=http://127.0.0.1:8000
 AUTH_SESSION_TTL_HOURS=24
@@ -72,21 +89,36 @@ SMTP_FROM_EMAIL=no-reply@v-voiceride.local
 SMTP_USE_TLS=false
 ```
 
-Production trên Supabase:
+Để chạy UI/API mà không cần model speech local hoặc tránh chi phí speech:
 
-- Dùng `DATABASE_URL` dạng Postgres cho project Supabase.
-- Với long-running container/VM, ưu tiên direct connection nếu môi trường hỗ trợ network tương ứng.
-- Nếu host chỉ hỗ trợ IPv4 và Supabase project không có IPv4 add-on, dùng Supabase pooler/session pooler.
-- Không dùng Supabase Auth/REST/frontend SDK trong v1; FastAPI truy cập DB trực tiếp bằng SQLAlchemy.
-- Luôn chạy `alembic upgrade head` trước khi start version app mới.
-- Set `PUBLIC_APP_URL` thành domain public thật để email verification link không trỏ về `127.0.0.1`.
+```env
+STT_PROVIDER=mock
+TTS_PROVIDER=mock
+```
+
+## Migration và database production
+
+- App không tự chạy migration khi startup.
+- Trước khi chạy version mới, bắt buộc chạy:
+
+```powershell
+python -m alembic upgrade head
+```
+
+Production có thể dùng Supabase Postgres:
+
+- Dùng `DATABASE_URL` dạng SQLAlchemy, ví dụ `postgresql+psycopg://...`.
+- Nếu môi trường deploy chỉ IPv4 và Supabase project không có IPv4 add-on, dùng Supabase session pooler.
+- Không dùng Supabase Auth/REST/frontend SDK trong v1; FastAPI truy cập DB trực tiếp.
+- Set `PUBLIC_APP_URL` thành domain thật để email verification link không trỏ về `127.0.0.1`.
+- Set `AUTH_COOKIE_SECURE=true` khi chạy HTTPS production.
 
 ## Route chính
 
 | Method | Endpoint | Quyền | Mục đích |
 | --- | --- | --- | --- |
 | `POST` | `/auth/register` | Public | Tạo user, gửi email verification |
-| `GET` | `/auth/verify?token=...` | Public | Xác minh email rồi redirect về `/` với thông báo |
+| `GET` | `/auth/verify?token=...` | Public | Xác minh email rồi redirect về `/` |
 | `POST` | `/auth/resend-verification` | Public | Gửi lại verification |
 | `POST` | `/auth/login` | Public | Tạo session |
 | `POST` | `/auth/logout` | Auth + CSRF | Revoke session |
@@ -102,43 +134,19 @@ Production trên Supabase:
 | `PATCH` | `/admin/bookings/{booking_id}/status` | Admin + CSRF | Đổi status booking |
 | `GET` | `/admin/audit-logs` | Admin | Audit log |
 
-HTML:
+## Deploy
 
-- `/`: login/register/resend verification.
-- `/app`: app đặt xe, chỉ role `user`.
-- `/admin`: dashboard, chỉ role `admin`.
+Repo có Dockerfile và Terraform mẫu cho Cloud Run:
 
-## Test và quality gates
+- Dockerfile chạy app trên port `7860`.
+- Tài liệu Cloud Run: [docs/deploy-gcp-cloud-run.md](docs/deploy-gcp-cloud-run.md).
+- Trước khi deploy app mới, chạy Alembic migration bằng cùng `DATABASE_URL` production.
+- Không commit `.env`, DB dump, model local, raw audio hoặc secret.
+
+## Quality gates
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m ruff check src tests
 .\.venv\Scripts\python.exe -m compileall src tests migrations
 ```
-
-Alembic smoke:
-
-```powershell
-$env:DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/vvoiceride"
-.\.venv\Scripts\python.exe -m alembic upgrade head
-```
-
-## Lưu ý bảo mật
-
-- Không commit `.env`, database local, model/audio/log raw hoặc secret thật.
-- Public registration luôn tạo role `user`.
-- Admin chỉ seed từ `ADMIN_USERS_JSON`; không có public admin signup.
-- Password hash bằng Argon2; API/admin không expose hash/token/raw context/audio.
-- Cookie session dùng `HttpOnly`, `SameSite=Strict`; production HTTPS cần `AUTH_COOKIE_SECURE=true`.
-- Client phải gửi `X-CSRF-Token` cho POST/PATCH protected.
-
-## Tài liệu
-
-- [Developer guide](docs/developer-guide.md)
-- [Product requirements](docs/prd.md)
-- [Architecture](docs/architecture.md)
-- [Wireframe](docs/wireframe.md)
-
-## License
-
-MIT

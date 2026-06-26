@@ -18,3 +18,4 @@ class DialogueExecutionResult:
     outcome: ExecutionOutcome = "context_updated"
     slot_changes: list[tuple[str, str]] = field(default_factory=list)
     message: str | None = None
+    reason: str | None = None
