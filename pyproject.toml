@@ -10,12 +10,17 @@ readme = "README.md"
 requires-python = ">=3.11,<3.12"
 license = { text = "MIT" }
 dependencies = [
+    "alembic>=1.13",
+    "email-validator>=2.2",
     "fastapi>=0.115",
     "imageio-ffmpeg>=0.6",
     "numpy>=2.0",
     "openai>=1.0",
+    "psycopg[binary]>=3.2",
+    "pwdlib[argon2]>=0.2",
     "python-dotenv>=1.0",
     "sherpa-onnx>=1.13",
+    "sqlalchemy>=2.0",
     "uvicorn>=0.30",
 ]
 

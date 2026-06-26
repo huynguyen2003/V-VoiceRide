@@ -139,6 +139,23 @@ button {
   box-shadow: 0 10px 22px rgba(36, 81, 166, 0.24);
 }
 
+.secondary-button {
+  border: 1px solid #c8d5ea;
+  background: #f5f8ff;
+  color: #2451a6;
+  box-shadow: none;
+}
+
+.account-panel {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: #42526b;
+  font-weight: 750;
+}
+
 .primary-button.recording {
   background: #c2410c;
   box-shadow: 0 10px 22px rgba(194, 65, 12, 0.2);
@@ -335,6 +352,116 @@ dd {
   gap: 14px;
 }
 
+.auth-shell {
+  max-width: 1120px;
+}
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.auth-card {
+  display: grid;
+  gap: 14px;
+}
+
+.auth-card label {
+  display: grid;
+  gap: 6px;
+  color: #42526b;
+  font-weight: 750;
+}
+
+.auth-card input {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #c9d2df;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #172033;
+  font: inherit;
+}
+
+.form-status {
+  min-height: 22px;
+  color: #42526b;
+  line-height: 1.45;
+}
+
+.page-status {
+  min-height: 0;
+  padding: 0 4px;
+  font-weight: 750;
+}
+
+.form-status.success {
+  color: #15803d;
+}
+
+.form-status.error {
+  color: #b42318;
+}
+
+.admin-shell {
+  max-width: 1240px;
+}
+
+.admin-card {
+  display: grid;
+  gap: 14px;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid #d9e0ea;
+  border-radius: 16px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 860px;
+  background: #ffffff;
+}
+
+th,
+td {
+  padding: 12px;
+  border-bottom: 1px solid #edf0f5;
+  text-align: left;
+  vertical-align: top;
+  font-size: 14px;
+}
+
+th {
+  color: #536176;
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.table-button {
+  min-height: 32px;
+  margin: 0 6px 6px 0;
+  padding: 0 10px;
+  border: 1px solid #c8d5ea;
+  border-radius: 10px;
+  background: #f5f8ff;
+  color: #2451a6;
+  box-shadow: none;
+  font-size: 13px;
+}
+
+.empty-table-cell {
+  color: #65748b;
+  text-align: center;
+}
+
 #formState {
   min-height: 120px;
   max-height: 340px;
@@ -357,6 +484,10 @@ dd {
   .hero,
   .card-heading {
     flex-direction: column;
+  }
+
+  .auth-grid {
+    grid-template-columns: 1fr;
   }
 
   .main-grid {

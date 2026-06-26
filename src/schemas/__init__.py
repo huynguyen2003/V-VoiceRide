@@ -2,6 +2,7 @@
 
 from .conversation import (
     BookingLocation,
+    ChatRequest,
     ConversationContext,
     ConversationReply,
     ConversationSlots,
@@ -11,6 +12,7 @@ from .conversation import (
     LocationCandidate,
     MockBooking,
     PendingLocationResolution,
+    VoiceRequest,
     VoiceConversationReply,
     VoiceConversationTurn,
 )
@@ -18,6 +20,7 @@ from .speech import SpeechAudio, SpeechText
 
 __all__ = [
     "BookingLocation",
+    "ChatRequest",
     "ConversationContext",
     "ConversationReply",
     "ConversationSlots",
@@ -29,6 +32,7 @@ __all__ = [
     "PendingLocationResolution",
     "SpeechAudio",
     "SpeechText",
+    "VoiceRequest",
     "VoiceConversationReply",
     "VoiceConversationTurn",
 ]

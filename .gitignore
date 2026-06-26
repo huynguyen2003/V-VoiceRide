@@ -15,6 +15,10 @@ build/
 
 # Local artifacts / generated evaluation data
 logs/
+data/
+*.db
+*.db-shm
+*.db-wal
 eval/
 PM.xlsx
 tmp/

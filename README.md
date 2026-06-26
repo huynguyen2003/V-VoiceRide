@@ -1,45 +1,33 @@
 # V-VoiceRide
 
-V-VoiceRide là ứng dụng web mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. Sản phẩm hướng đến người lớn tuổi, người có thị lực kém và người gặp khó khăn khi thao tác trên các ứng dụng gọi xe truyền thống.
-
+V-VoiceRide là web app mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. Backend giữ state machine an toàn cho booking, lưu hội thoại/booking trong database, và phân quyền rõ giữa User/Admin.
 
 ## Tính năng hiện có
 
-- Nhập yêu cầu đặt xe bằng văn bản hoặc giọng nói.
-- Chuyển giọng nói tiếng Việt thành văn bản bằng Zipformer local, OpenAI hoặc mock provider.
-- Dùng LLM để trích xuất điểm đón, điểm đến và loại xe.
-- Tìm kiếm địa điểm qua Vietmap và yêu cầu người dùng chọn khi kết quả mơ hồ.
-- Hỏi lại khi thiếu thông tin và cho phép sửa từng phần của chuyến đi.
-- Đọc phản hồi bằng giọng nói qua OpenAI TTS, Piper local hoặc mock provider.
-- Chỉ tạo booking mô phỏng sau bước xác nhận cuối cùng.
-- Giao diện web mobile-friendly để theo dõi hội thoại và trạng thái chuyến đi.
+- Đăng ký, xác minh email, đăng nhập, đăng xuất bằng session cookie `HttpOnly`.
+- RBAC 2 role: `user` dùng app đặt xe, `admin` dùng dashboard quản trị.
+- Admin bootstrap từ `ADMIN_USERS_JSON`, hỗ trợ nhiều admin và idempotent.
+- Admin dashboard quản lý user, booking status và audit log.
+- Conversation/booking state lưu phía backend theo `(user_id, session_id)`.
+- Client chỉ gửi `session_id` và input; không được gửi `context` làm nguồn sự thật.
+- Booking chỉ persist sau bước xác nhận rõ ràng.
+- STT/TTS hỗ trợ Zipformer local, OpenAI, Piper local hoặc mock provider.
+- Location search qua Vietmap.
 
-## Kiến trúc hiện tại
+## Stack
 
 | Thành phần | Công nghệ |
 | --- | --- |
 | Backend/API | Python 3.11, FastAPI, Uvicorn |
-| Giao diện | HTML, CSS, JavaScript thuần |
-| Hội thoại | Hybrid tool agent + explicit stateful booking workflow |
-| LLM | OpenAI |
-| STT | Zipformer local, OpenAI hoặc mock |
-| TTS | OpenAI, Piper local, mock hoặc FPT AI stub |
-| Tìm kiếm địa điểm | Vietmap Search API |
-| Kiểm thử | Pytest |
+| Database | PostgreSQL qua SQLAlchemy + Alembic |
+| Production DB nhẹ | Supabase Postgres qua `DATABASE_URL` |
+| Local DB | Docker Compose Postgres |
+| Auth | Backend-managed email/password, Argon2, opaque sessions, CSRF |
+| Frontend | HTML/CSS/JavaScript thuần |
+| Tests | Pytest |
 | Lint | Ruff |
 
-Trạng thái hội thoại được frontend gửi lại trong mỗi request. Phiên bản hiện tại chưa có database, đăng nhập, dashboard admin hoặc tích hợp dịch vụ gọi xe thật.
-
-## Yêu cầu
-
-- Python `3.11.x` (`pyproject.toml` yêu cầu `>=3.11,<3.12`).
-- OpenAI API key để chạy dialogue và OpenAI TTS/STT.
-- Vietmap API key để tìm kiếm địa điểm thật.
-- Bộ model Zipformer local nếu dùng STT mặc định.
-
-## Cài đặt nhanh
-
-Chạy từ thư mục gốc dự án trên PowerShell:
+## Setup nhanh
 
 ```powershell
 py -3.11 -m venv .venv
@@ -47,164 +35,109 @@ py -3.11 -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 Copy-Item .env.example .env
+docker compose up -d postgres mailpit
+python -m alembic upgrade head
 ```
 
-Kiểm tra môi trường:
+Chạy app:
 
 ```powershell
-python --version
-```
-
-Kết quả phải là Python `3.11.x`.
-
-## Cấu hình
-
-Mở `.env` và điền tối thiểu:
-
-```env
-OPENAI_API_KEY=sk-...
-VIETMAP_API_KEY=...
-
-DIALOGUE_PROVIDER=agent
-LLM_PROVIDER=openai
-OPENAI_DIALOGUE_MODEL=gpt-4o-mini
-
-STT_ENABLED=true
-TTS_ENABLED=true
-STT_PROVIDER=zipformer
-TTS_PROVIDER=openai
-MAP_PROVIDER=vietmap
-```
-
-Các lựa chọn provider:
-
-| Biến | Giá trị hỗ trợ |
-| --- | --- |
-| `STT_PROVIDER` | `zipformer`, `openai`, `mock` |
-| `TTS_PROVIDER` | `openai`, `piper`, `mock`, `fpt_ai` |
-| `STT_ENABLED` | `false` để tắt các endpoint voice/transcribe |
-| `TTS_ENABLED` | `false` để bỏ qua sinh audio nhưng vẫn trả text |
-| `DIALOGUE_PROVIDER` | `agent` |
-| `LLM_PROVIDER` | `openai` |
-| `MAP_PROVIDER` | `vietmap` |
-
-Để chạy giao diện và test speech mà không cần model Zipformer hoặc không phát sinh chi phí speech:
-
-```env
-STT_PROVIDER=mock
-TTS_PROVIDER=mock
-```
-
-Để chỉ test luồng chat text mà không chạy STT/TTS:
-
-```env
-STT_ENABLED=false
-TTS_ENABLED=false
-```
-
-Dialogue thật vẫn cần `OPENAI_API_KEY`; tìm kiếm địa điểm thật vẫn cần `VIETMAP_API_KEY`.
-
-Để dùng model TTS local trong `tmp\tts`, cài runtime Piper rồi đổi provider:
-
-```powershell
-python -m pip install -e ".[local-tts]"
-```
-
-```env
-TTS_PROVIDER=piper
-TTS_PIPER_MODEL_PATH=tmp/tts/huongly.onnx
-TTS_PIPER_CONFIG_PATH=tmp/tts/config.json
-TTS_PIPER_USE_CUDA=false
-```
-
-Model Piper cần `espeak-ng`. Nếu import/chạy Piper báo thiếu phonemizer hoặc espeak trên Windows,
-hãy cài `espeak-ng` và đảm bảo binary/thư viện của nó nằm trong `PATH`, rồi khởi động lại server.
-
-Hướng dẫn tải và cấu hình model Zipformer nằm trong [docs/developer-guide.md](docs/developer-guide.md).
-
-## Chạy ứng dụng
-
-```powershell
-.\.venv\Scripts\Activate.ps1
 python -m uvicorn app:app --app-dir src --reload --host 127.0.0.1 --port 8000
 ```
 
-Sau đó mở:
+Mở:
 
-- Web app: <http://127.0.0.1:8000>
-- Swagger UI: <http://127.0.0.1:8000/docs>
-- OpenAPI schema: <http://127.0.0.1:8000/openapi.json>
+- App: <http://127.0.0.1:8000>
+- Swagger: <http://127.0.0.1:8000/docs>
+- Mailpit dev inbox: <http://127.0.0.1:8025>
 
-Nếu thay đổi `.env`, hãy khởi động lại server.
+## Biến môi trường chính
 
-## API
+```env
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/vvoiceride
+PUBLIC_APP_URL=http://127.0.0.1:8000
+AUTH_SESSION_TTL_HOURS=24
+AUTH_COOKIE_SECURE=false
+AUTH_CSRF_COOKIE_NAME=vvr_csrf
+EMAIL_VERIFICATION_TTL_HOURS=24
+RATE_LIMIT_WINDOW_SECONDS=900
+RATE_LIMIT_MAX_ATTEMPTS=20
+ADMIN_USERS_JSON=[{"email":"admin@example.com","display_name":"V-VoiceRide Admin","password":"change-this-admin-password"}]
 
-| Method | Endpoint | Mục đích |
-| --- | --- | --- |
-| `POST` | `/conversation/chat` | Xử lý một lượt hội thoại bằng văn bản |
-| `POST` | `/conversation/voice` | Chuyển audio thành text rồi xử lý hội thoại |
-| `POST` | `/speech/transcribe` | Chuyển audio thành văn bản |
-| `POST` | `/speech/synthesize` | Chuyển văn bản thành audio |
-
-Ví dụ gửi một lượt chat:
-
-```powershell
-$body = @{
-  session_id = "demo-01"
-  message = "Tôi muốn đặt xe máy từ VinUni đến Bệnh viện Bạch Mai"
-} | ConvertTo-Json
-
-Invoke-RestMethod `
-  -Method Post `
-  -Uri "http://127.0.0.1:8000/conversation/chat" `
-  -ContentType "application/json" `
-  -Body $body
+SMTP_HOST=localhost
+SMTP_PORT=1025
+SMTP_USERNAME=
+SMTP_PASSWORD=
+SMTP_FROM_EMAIL=no-reply@v-voiceride.local
+SMTP_USE_TLS=false
 ```
 
-Response chứa câu trả lời của trợ lý, thông tin còn thiếu, trạng thái hội thoại và audio TTS nếu provider khả dụng. Client cần gửi lại trường `context` ở lượt tiếp theo để duy trì trạng thái.
+Production trên Supabase:
 
-## Test và lint
+- Dùng `DATABASE_URL` dạng Postgres cho project Supabase.
+- Với long-running container/VM, ưu tiên direct connection nếu môi trường hỗ trợ network tương ứng.
+- Nếu host chỉ hỗ trợ IPv4 và Supabase project không có IPv4 add-on, dùng Supabase pooler/session pooler.
+- Không dùng Supabase Auth/REST/frontend SDK trong v1; FastAPI truy cập DB trực tiếp bằng SQLAlchemy.
+- Luôn chạy `alembic upgrade head` trước khi start version app mới.
+- Set `PUBLIC_APP_URL` thành domain public thật để email verification link không trỏ về `127.0.0.1`.
+
+## Route chính
+
+| Method | Endpoint | Quyền | Mục đích |
+| --- | --- | --- | --- |
+| `POST` | `/auth/register` | Public | Tạo user, gửi email verification |
+| `GET` | `/auth/verify?token=...` | Public | Xác minh email rồi redirect về `/` với thông báo |
+| `POST` | `/auth/resend-verification` | Public | Gửi lại verification |
+| `POST` | `/auth/login` | Public | Tạo session |
+| `POST` | `/auth/logout` | Auth + CSRF | Revoke session |
+| `GET` | `/auth/me` | Auth | User hiện tại |
+| `GET` | `/auth/csrf` | Auth | Cấp CSRF token |
+| `POST` | `/conversation/chat` | User + CSRF | Chat đặt xe |
+| `POST` | `/conversation/voice` | User + CSRF | Voice đặt xe |
+| `POST` | `/speech/transcribe` | User + CSRF | STT |
+| `POST` | `/speech/synthesize` | User + CSRF | TTS |
+| `GET` | `/admin/users` | Admin | List users |
+| `PATCH` | `/admin/users/{id}/disabled` | Admin + CSRF | Khóa/mở user |
+| `GET` | `/admin/bookings` | Admin | List bookings |
+| `PATCH` | `/admin/bookings/{booking_id}/status` | Admin + CSRF | Đổi status booking |
+| `GET` | `/admin/audit-logs` | Admin | Audit log |
+
+HTML:
+
+- `/`: login/register/resend verification.
+- `/app`: app đặt xe, chỉ role `user`.
+- `/admin`: dashboard, chỉ role `admin`.
+
+## Test và quality gates
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m ruff check src tests
-.\.venv\Scripts\python.exe -m compileall src tests
+.\.venv\Scripts\python.exe -m compileall src tests migrations
 ```
 
-## Cấu trúc dự án
+Alembic smoke:
 
-```text
-├── docs/                       # Brief, PRD, kiến trúc, wireframe và hướng dẫn dev
-├── eval/                       # Tài nguyên đánh giá STT
-├── presentation/               # Tài liệu trình bày
-├── scripts/                    # Script hỗ trợ workflow và logging
-├── src/
-│   ├── api/                    # FastAPI routes
-│   ├── core/                   # Cấu hình và logging
-│   ├── dialogue/               # Action selector/policy/executor, state và booking mock
-│   ├── llm/                    # LLM provider
-│   ├── prompts/                # System prompts
-│   ├── schemas/                # Request/response models
-│   ├── speech/                 # STT và TTS providers
-│   ├── web/                    # Giao diện HTML/CSS/JavaScript
-│   └── app.py                  # FastAPI entrypoint
-└── tests/
-    ├── integration/
-    └── unit/
+```powershell
+$env:DATABASE_URL="postgresql+psycopg://postgres:postgres@localhost:5432/vvoiceride"
+.\.venv\Scripts\python.exe -m alembic upgrade head
 ```
+
+## Lưu ý bảo mật
+
+- Không commit `.env`, database local, model/audio/log raw hoặc secret thật.
+- Public registration luôn tạo role `user`.
+- Admin chỉ seed từ `ADMIN_USERS_JSON`; không có public admin signup.
+- Password hash bằng Argon2; API/admin không expose hash/token/raw context/audio.
+- Cookie session dùng `HttpOnly`, `SameSite=Strict`; production HTTPS cần `AUTH_COOKIE_SECURE=true`.
+- Client phải gửi `X-CSRF-Token` cho POST/PATCH protected.
 
 ## Tài liệu
 
-- [Product brief](docs/brief.md)
+- [Developer guide](docs/developer-guide.md)
 - [Product requirements](docs/prd.md)
 - [Architecture](docs/architecture.md)
 - [Wireframe](docs/wireframe.md)
-- [Developer guide](docs/developer-guide.md)
-- [Kết quả đánh giá thủ công](docs/eval.md)
-
-## Demo video
-
-[Xem video demo V-VoiceRide trên Google Drive](https://drive.google.com/file/d/1HJPkD4OYThkyynwcHL69hyj8o6D4jPbD/view?usp=drive_link)
 
 ## License
 

@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 from enum import Enum
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from .speech import SpeechAudio, SpeechText
 
 
@@ -68,7 +70,28 @@ class MockBooking:
     pickup: BookingLocation | str
     destination: BookingLocation | str
     vehicle_type: str
-    status: str = "mock_confirmed"
+    status: str = "confirmed"
+
+
+class ChatRequest(BaseModel):
+    """Public chat input. Client-provided context is not trusted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(min_length=1, max_length=128)
+    message: str = Field(min_length=1, max_length=4000)
+
+
+class VoiceRequest(BaseModel):
+    """Public voice input. Backend loads conversation context from storage."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(min_length=1, max_length=128)
+    audio_base64: str | None = None
+    audio_path: str | None = None
+    mime_type: str = "audio/webm"
+    language: str = "vi"
 
 
 @dataclass

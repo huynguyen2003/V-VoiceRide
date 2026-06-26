@@ -1,16 +1,22 @@
 from dataclasses import asdict
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
 
+from auth.dependencies import require_user, verify_csrf
+from database.conversation_store import ConversationPersistenceError, ConversationStore
+from database.models import User
+from database.session import get_session
 from dialogue import create_booking_dialogue_service
 from schemas import (
+    ChatRequest,
     ConversationReply,
     ConversationTurn,
     SpeechAudio,
     SpeechText,
     VoiceConversationReply,
-    VoiceConversationTurn,
+    VoiceRequest,
 )
 from speech import (
     create_speech_to_text_service,
@@ -23,43 +29,77 @@ router = APIRouter(prefix="/conversation", tags=["conversation"])
 logger = logging.getLogger(__name__)
 
 
-@router.post("/chat")
-def chat(turn: ConversationTurn) -> dict[str, object]:
+@router.post("/chat", dependencies=[Depends(verify_csrf)])
+def chat(
+    payload: ChatRequest,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    store = ConversationStore(db)
+    context = store.load_context(user.id, payload.session_id)
+    turn = ConversationTurn(
+        session_id=payload.session_id,
+        message=payload.message,
+        context=context,
+    )
+
     try:
         reply = create_booking_dialogue_service().handle_turn(turn)
+        _attach_tts_audio(reply)
+        store.save_reply(
+            user_id=user.id,
+            client_session_id=payload.session_id,
+            user_text=payload.message,
+            reply=reply,
+        )
+    except ConversationPersistenceError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    _attach_tts_audio(reply)
     return asdict(reply)
 
 
-@router.post("/voice")
-def voice(turn: VoiceConversationTurn) -> dict[str, object]:
+@router.post("/voice", dependencies=[Depends(verify_csrf)])
+def voice(
+    payload: VoiceRequest,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
     if not is_speech_to_text_enabled():
         raise HTTPException(status_code=503, detail="STT đang bị tắt bởi STT_ENABLED=false.")
 
+    store = ConversationStore(db)
+    context = store.load_context(user.id, payload.session_id)
     try:
         speech_text = create_speech_to_text_service().transcribe(
             SpeechAudio(
-                session_id=turn.session_id,
-                audio_base64=turn.audio_base64,
-                audio_path=turn.audio_path,
-                mime_type=turn.mime_type,
-                language=turn.language,
+                session_id=payload.session_id,
+                audio_base64=payload.audio_base64,
+                audio_path=payload.audio_path,
+                mime_type=payload.mime_type,
+                language=payload.language,
             )
         )
         conversation_reply = create_booking_dialogue_service().handle_turn(
             ConversationTurn(
-                session_id=turn.session_id,
+                session_id=payload.session_id,
                 message=speech_text.text,
-                context=turn.context,
+                context=context,
             )
         )
+        _attach_tts_audio(conversation_reply)
+        store.save_reply(
+            user_id=user.id,
+            client_session_id=payload.session_id,
+            user_text=speech_text.text,
+            reply=conversation_reply,
+        )
+    except ConversationPersistenceError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
-    _attach_tts_audio(conversation_reply)
     return asdict(
         VoiceConversationReply(
             speech_text=speech_text,
