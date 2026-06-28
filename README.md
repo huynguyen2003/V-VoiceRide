@@ -1,7 +1,10 @@
 # V-VoiceRide
 
 V-VoiceRide là ứng dụng web mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. Sản phẩm hướng đến người lớn tuổi, người có thị lực kém và người gặp khó khăn khi thao tác trên các ứng dụng gọi xe truyền thống.
-
+## Thành viên dự án: 
+- Bùi Ngọc Khánh
+- Trần Đức Đăng Khôi
+- Nguyễn Quang Huy
 
 ## Tính năng hiện có
 
