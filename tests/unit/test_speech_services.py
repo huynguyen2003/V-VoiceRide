@@ -11,6 +11,7 @@ from speech import (
     is_text_to_speech_enabled,
 )
 from speech.speech_to_text import ZipformerSpeechToTextError, ZipformerSpeechToTextService
+from speech.speech_to_text.zipformer import ZipformerRecognizer, load_zipformer_config
 from speech.text_to_speech import FPTAITextToSpeechService, PiperTextToSpeechService
 
 
@@ -123,3 +124,35 @@ def test_zipformer_reports_missing_model_files(tmp_path) -> None:
                 mime_type="audio/webm",
             )
         )
+
+
+def test_zipformer_uses_current_local_model_file_names(tmp_path) -> None:
+    recognizer = ZipformerRecognizer(load_zipformer_config(model_dir=str(tmp_path)))
+
+    assert recognizer._required_model_files() == {
+        "encoder": tmp_path / "encoder.int8.onnx",
+        "decoder": tmp_path / "decoder.onnx",
+        "joiner": tmp_path / "joiner.int8.onnx",
+        "tokens": tmp_path / "tokens.txt",
+    }
+
+
+def test_zipformer_normalizes_transcript_to_lowercase(tmp_path) -> None:
+    class FakeRecognizer:
+        def transcribe(self, audio_bytes: bytes, mime_type: str) -> str:
+            assert audio_bytes == b"dummy"
+            assert mime_type == "audio/webm"
+            return "DUA TOI DEN VINUNI"
+
+    service = ZipformerSpeechToTextService(model_dir=str(tmp_path))
+    service._recognizer = FakeRecognizer()
+
+    result = service.transcribe(
+        SpeechAudio(
+            session_id="session-1",
+            audio_base64="ZHVtbXk=",
+            mime_type="audio/webm",
+        )
+    )
+
+    assert result.text == "dua toi den vinuni"
