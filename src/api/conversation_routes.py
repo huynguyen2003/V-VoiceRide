@@ -32,6 +32,37 @@ router = APIRouter(prefix="/conversation", tags=["conversation"])
 logger = logging.getLogger(__name__)
 
 
+@router.get("/sessions")
+def sessions(
+    user: User = Depends(require_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    store = ConversationStore(db)
+    items = []
+    for session in store.list_sessions(user.id):
+        context = store.load_context(user.id, session.client_session_id)
+        turns = store.list_turns(user.id, session.client_session_id)
+        first_user_turn = next((turn for turn in turns if turn.role == "user"), None)
+        items.append(
+            {
+                "session_id": session.client_session_id,
+                "title": _conversation_title(first_user_turn.text if first_user_turn else None),
+                "created_at": session.created_at.isoformat(),
+                "updated_at": session.updated_at.isoformat(),
+                "context": asdict(context),
+                "messages": [
+                    {
+                        "role": turn.role,
+                        "text": turn.text,
+                        "created_at": turn.created_at.isoformat(),
+                    }
+                    for turn in turns
+                ],
+            }
+        )
+    return {"sessions": items}
+
+
 @router.post("/chat", dependencies=[Depends(verify_csrf)])
 def chat(
     payload: ChatRequest,
@@ -227,6 +258,15 @@ def _log_turn_failed(
 
 def _context_state(context: ConversationContext | None) -> str | None:
     return context.state.value if context else None
+
+
+def _conversation_title(text: str | None) -> str:
+    if not text:
+        return "Đoạn chat chưa có tin nhắn"
+    normalized = " ".join(text.split())
+    if len(normalized) <= 48:
+        return normalized
+    return f"{normalized[:45]}..."
 
 
 def _elapsed_ms(started_at: float) -> int:

@@ -34,6 +34,30 @@ class ConversationStore:
             return ConversationContext(session_id=client_session_id)
         return context_from_json(session.context_json, client_session_id)
 
+    def list_sessions(self, user_id: int) -> list[ConversationSession]:
+        return list(
+            self._db.scalars(
+                select(ConversationSession)
+                .where(ConversationSession.user_id == user_id)
+                .order_by(ConversationSession.updated_at.desc(), ConversationSession.id.desc())
+            )
+        )
+
+    def list_turns(self, user_id: int, client_session_id: str) -> list[ConversationTurn]:
+        session = self._get_conversation_session(user_id, client_session_id)
+        if session is None:
+            return []
+        return list(
+            self._db.scalars(
+                select(ConversationTurn)
+                .where(
+                    ConversationTurn.user_id == user_id,
+                    ConversationTurn.conversation_session_id == session.id,
+                )
+                .order_by(ConversationTurn.created_at.asc(), ConversationTurn.id.asc())
+            )
+        )
+
     def save_reply(
         self,
         *,

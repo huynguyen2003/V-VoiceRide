@@ -5,14 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>V-VoiceRide App</title>
     <link rel="stylesheet" href="/static/styles.css" />
-    <script src="/static/app.js?v=prod-db-deploy-1" defer></script>
+    <script src="/static/app.js?v=chat-history-1" defer></script>
   </head>
   <body>
     <main class="app-shell booking-shell">
       <header class="top-bar" aria-label="Thông tin ứng dụng">
-        <div>
-          <p class="app-label">Demo đặt xe</p>
-          <h1>V-VoiceRide</h1>
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">V</span>
+          <div>
+            <p class="app-label">Demo đặt xe</p>
+            <h1>V-VoiceRide</h1>
+          </div>
         </div>
         <div class="account-panel compact">
           <span id="accountInfo">Đang tải tài khoản...</span>
@@ -20,37 +23,30 @@
         </div>
       </header>
 
-      <section class="voice-panel" aria-labelledby="mainPrompt">
-        <p class="status-label">Trạng thái</p>
+      <section class="chat-stage" aria-labelledby="chatTitle">
+        <div class="chat-heading">
+          <div>
+            <p class="section-kicker">Chatbot đặt xe</p>
+            <h2 id="chatTitle">Bạn muốn đi đâu?</h2>
+          </div>
+          <span class="assistant-pill">
+            <span class="assistant-dot" aria-hidden="true"></span>
+            Trợ lý sẵn sàng
+          </span>
+        </div>
+        <div class="session-toolbar" aria-label="Quản lý đoạn chat">
+          <button id="newChatButton" class="secondary-button" type="button">Chat mới</button>
+          <label for="conversationSelect">Chọn đoạn chat</label>
+          <select id="conversationSelect">
+            <option value="">Đang tải lịch sử...</option>
+          </select>
+        </div>
+        <div id="chatLog" aria-live="polite"></div>
         <p id="status" class="status-text" aria-live="polite">
           Sẵn sàng ghi âm hoặc nhập tin nhắn.
         </p>
 
-        <h2 id="mainPrompt">Bạn muốn đi đâu?</h2>
-        <p class="prompt-copy">
-          Nói điểm đón, điểm đến và loại xe. Tôi sẽ đọc lại trước khi tạo booking.
-        </p>
-
-        <section class="inline-chat" aria-labelledby="chatTitle">
-          <div class="section-heading">
-            <p class="section-kicker">Hội thoại</p>
-            <h2 id="chatTitle">Theo dõi câu trả lời</h2>
-          </div>
-          <div id="chatLog" aria-live="polite"></div>
-        </section>
-
-        <button
-          id="recordButton"
-          class="mic-button"
-          type="button"
-          aria-describedby="status"
-          aria-pressed="false"
-        >
-          <span class="mic-symbol" aria-hidden="true"></span>
-          <span class="mic-text">Bắt đầu nói</span>
-        </button>
-
-        <form id="chatForm" class="chat-form">
+        <form id="chatForm" class="chat-form" hidden>
           <label for="chatInput">Nhập yêu cầu đặt xe</label>
           <div class="input-row">
             <input
@@ -62,6 +58,38 @@
             <button class="send-button" type="submit">Gửi</button>
           </div>
         </form>
+
+        <div class="voice-controls" aria-label="Điều khiển chat">
+          <button
+            id="textModeButton"
+            class="control-button side-control text-control"
+            type="button"
+            aria-expanded="false"
+            aria-controls="chatForm"
+          >
+            <span class="control-icon" aria-hidden="true">Aa</span>
+            <span>Nhập</span>
+          </button>
+          <button
+            id="recordButton"
+            class="mic-button"
+            type="button"
+            aria-describedby="status"
+            aria-pressed="false"
+          >
+            <span class="mic-symbol" aria-hidden="true"></span>
+            <span class="mic-text">Ghi âm</span>
+          </button>
+          <button
+            id="replayLastButton"
+            class="control-button side-control replay-control"
+            type="button"
+            disabled
+          >
+            <span class="control-icon" aria-hidden="true">R</span>
+            <span>Nghe lại</span>
+          </button>
+        </div>
       </section>
 
       <section class="trip-card" aria-labelledby="tripTitle">
