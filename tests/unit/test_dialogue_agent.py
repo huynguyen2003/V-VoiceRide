@@ -712,11 +712,11 @@ def test_agent_confirms_booking() -> None:
     assert reply.context.booking.pickup == "VinUni"
     assert reply.context.booking.destination == "Bệnh viện Bạch Mai"
     assert reply.context.booking.vehicle_type == "xe 4 chỗ"
-    assert reply.context.booking.status == "mock_confirmed"
+    assert reply.context.booking.status == "confirmed"
     assert reply.reply_type == "booking_confirmed"
     assert "Mình đã tạo booking thử nghiệm cho bạn." in reply.assistant_message
     assert "Mã booking: BK-" in reply.assistant_message
-    assert "Trạng thái: mock_confirmed." in reply.assistant_message
+    assert "Trạng thái: confirmed." in reply.assistant_message
 
 
 def test_agent_handles_declined_confirmation_without_repeating_confirmation() -> None:

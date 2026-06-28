@@ -11,4 +11,4 @@ class MockBooking:
     pickup: BookingLocation | str
     destination: BookingLocation | str
     vehicle_type: str
-    status: str = "mock_confirmed"
+    status: str = "confirmed"

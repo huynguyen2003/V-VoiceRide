@@ -1,4 +1,6 @@
 const recordButton = document.querySelector("#recordButton");
+const logoutButton = document.querySelector("#logoutButton");
+const accountInfo = document.querySelector("#accountInfo");
 const statusText = document.querySelector("#status");
 const chatForm = document.querySelector("#chatForm");
 const chatInput = document.querySelector("#chatInput");
@@ -12,7 +14,10 @@ const bookingState = document.querySelector("#bookingState");
 let mediaRecorder;
 let recordedChunks = [];
 let conversationContext;
-const currentSessionId = crypto.randomUUID();
+let csrfToken = sessionStorage.getItem("vvr_csrf_token");
+const sessionStorageKey = "vvr_active_conversation";
+const currentSessionId = sessionStorage.getItem(sessionStorageKey) || crypto.randomUUID();
+sessionStorage.setItem(sessionStorageKey, currentSessionId);
 
 function setStatus(message) {
   statusText.textContent = message;
@@ -23,6 +28,62 @@ function setRecordButtonState({ recording = false, disabled = false, label = "B�
   recordButton.classList.toggle("recording", recording);
   recordButton.setAttribute("aria-pressed", String(recording));
   recordButton.querySelector(".mic-text").textContent = label;
+}
+
+async function ensureUserSession() {
+  const response = await fetch("/auth/me");
+  if (response.status === 401 || response.status === 403) {
+    window.location.href = "/";
+    return;
+  }
+
+  const user = await response.json();
+  if (user.role !== "user") {
+    window.location.href = "/admin";
+    return;
+  }
+
+  accountInfo.textContent = `${user.display_name} · ${user.email}`;
+  await ensureCsrfToken();
+}
+
+async function ensureCsrfToken() {
+  if (csrfToken) {
+    return csrfToken;
+  }
+
+  const response = await fetch("/auth/csrf");
+  if (!response.ok) {
+    window.location.href = "/";
+    return "";
+  }
+
+  const data = await response.json();
+  csrfToken = data.csrf_token;
+  sessionStorage.setItem("vvr_csrf_token", csrfToken);
+  return csrfToken;
+}
+
+async function postJson(url, body) {
+  const token = await ensureCsrfToken();
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": token,
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+
+  if (response.status === 401 || response.status === 403) {
+    window.location.href = "/";
+    return data;
+  }
+  if (!response.ok) {
+    throw new Error(data.detail || "Yêu cầu thất bại.");
+  }
+  return data;
 }
 
 function slotDisplay(value) {
@@ -64,7 +125,7 @@ function renderBooking(context) {
     ["Điểm đón", slotDisplay(booking.pickup)],
     ["Điểm đến", slotDisplay(booking.destination)],
     ["Loại xe", booking.vehicle_type || "Chưa có"],
-    ["Trạng thái", booking.status || "mock_confirmed"],
+    ["Trạng thái", booking.status || "confirmed"],
   ].forEach(([label, value]) => {
     const row = document.createElement("div");
     const term = document.createElement("dt");
@@ -87,15 +148,12 @@ function getSupportedAudioMimeType() {
   if (!window.MediaRecorder) {
     throw new Error("Trình duyệt chưa hỗ trợ ghi âm.");
   }
-
   if (MediaRecorder.isTypeSupported("audio/webm")) {
     return "audio/webm";
   }
-
   if (MediaRecorder.isTypeSupported("audio/mp4")) {
     return "audio/mp4";
   }
-
   return "";
 }
 
@@ -108,28 +166,13 @@ function blobToBase64(blob) {
   });
 }
 
-async function postJson(url, body) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.detail || "Yêu cầu thất bại.");
-  }
-  return data;
-}
-
 function audioUrlFromBase64(audioBase64, mimeType) {
   const binary = atob(audioBase64);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) {
     bytes[index] = binary.charCodeAt(index);
   }
-
-  const blob = new Blob([bytes], { type: mimeType || "audio/mpeg" });
-  return URL.createObjectURL(blob);
+  return URL.createObjectURL(new Blob([bytes], { type: mimeType || "audio/mpeg" }));
 }
 
 async function playAudioUrl(audioUrl) {
@@ -211,7 +254,6 @@ async function transcribeRecording() {
       audio_base64: audioBase64,
       mime_type: audioMimeType,
       language: "vi",
-      context: conversationContext,
     });
     const speechText = result.speech_text;
     const conversationReply = result.conversation_reply;
@@ -273,9 +315,8 @@ function appendConversationReply(reply) {
 async function sendChatMessage(message) {
   appendChatMessage("user", message);
   const result = await postJson("/conversation/chat", {
-    session_id: conversationContext?.session_id || currentSessionId,
+    session_id: currentSessionId,
     message,
-    context: conversationContext,
   });
 
   conversationContext = result.context;
@@ -318,4 +359,15 @@ chatForm.addEventListener("submit", async (event) => {
   }
 });
 
+logoutButton.addEventListener("click", async () => {
+  try {
+    await postJson("/auth/logout", {});
+  } finally {
+    sessionStorage.removeItem("vvr_csrf_token");
+    sessionStorage.removeItem(sessionStorageKey);
+    window.location.href = "/";
+  }
+});
+
 renderContext(null);
+ensureUserSession();

@@ -3,12 +3,11 @@ from fastapi.testclient import TestClient
 from app import app
 
 
-def test_transcribe_endpoint_with_mock_provider(monkeypatch) -> None:
+def test_transcribe_endpoint_with_mock_provider(monkeypatch, user_client) -> None:
     monkeypatch.setenv("STT_ENABLED", "true")
     monkeypatch.setenv("STT_PROVIDER", "mock")
-    client = TestClient(app)
 
-    response = client.post(
+    response = user_client.post(
         "/speech/transcribe",
         json={
             "session_id": "session-1",
@@ -30,12 +29,11 @@ def test_transcribe_endpoint_with_mock_provider(monkeypatch) -> None:
     }
 
 
-def test_synthesize_endpoint_with_mock_provider(monkeypatch) -> None:
+def test_synthesize_endpoint_with_mock_provider(monkeypatch, user_client) -> None:
     monkeypatch.setenv("TTS_ENABLED", "true")
     monkeypatch.setenv("TTS_PROVIDER", "mock")
-    client = TestClient(app)
 
-    response = client.post(
+    response = user_client.post(
         "/speech/synthesize",
         json={
             "session_id": "session-1",
@@ -68,10 +66,10 @@ def test_web_assets_are_served() -> None:
     assert css_response.status_code == 200
 
 
-def test_transcribe_endpoint_returns_503_when_disabled(monkeypatch) -> None:
+def test_transcribe_endpoint_returns_503_when_disabled(monkeypatch, user_client) -> None:
     monkeypatch.setenv("STT_ENABLED", "false")
 
-    response = TestClient(app).post(
+    response = user_client.post(
         "/speech/transcribe",
         json={
             "session_id": "session-1",
@@ -85,10 +83,10 @@ def test_transcribe_endpoint_returns_503_when_disabled(monkeypatch) -> None:
     assert "STT_ENABLED=false" in response.json()["detail"]
 
 
-def test_synthesize_endpoint_returns_503_when_disabled(monkeypatch) -> None:
+def test_synthesize_endpoint_returns_503_when_disabled(monkeypatch, user_client) -> None:
     monkeypatch.setenv("TTS_ENABLED", "false")
 
-    response = TestClient(app).post(
+    response = user_client.post(
         "/speech/synthesize",
         json={
             "session_id": "session-1",

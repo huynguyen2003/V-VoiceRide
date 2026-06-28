@@ -2,10 +2,12 @@
 
 from .booking import MockBooking
 from .conversation_api import (
+    ChatRequest,
     ConversationReply,
     ConversationTurn,
     VoiceConversationReply,
     VoiceConversationTurn,
+    VoiceRequest,
 )
 from .conversation_state import ConversationContext, ConversationSlots, DialogueState
 from .location import (
@@ -18,6 +20,7 @@ from .speech import SpeechAudio, SpeechText
 
 __all__ = [
     "BookingLocation",
+    "ChatRequest",
     "ConversationContext",
     "ConversationReply",
     "ConversationSlots",
@@ -31,4 +34,5 @@ __all__ = [
     "SpeechText",
     "VoiceConversationReply",
     "VoiceConversationTurn",
+    "VoiceRequest",
 ]

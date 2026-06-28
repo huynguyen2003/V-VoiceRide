@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>V-VoiceRide Admin</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script src="/static/admin.js?v=prod-db-deploy-1" defer></script>
+  </head>
+  <body>
+    <main class="app-shell admin-shell">
+      <header class="hero">
+        <div>
+          <p class="eyebrow">Admin dashboard</p>
+          <h1>V-VoiceRide Admin</h1>
+          <p class="hero-copy">
+            Quản lý user, booking mô phỏng và audit log. Dashboard không hiển thị password hash,
+            token, raw context hoặc audio.
+          </p>
+        </div>
+        <div class="account-panel">
+          <span id="accountInfo">Đang tải admin...</span>
+          <button id="refreshButton" class="secondary-button" type="button">Refresh</button>
+          <button id="logoutButton" class="secondary-button" type="button">Đăng xuất</button>
+        </div>
+      </header>
+
+      <p id="adminStatus" class="status-text" role="status">Đang tải dashboard...</p>
+
+      <section class="card admin-card">
+        <div class="card-heading">
+          <div>
+            <p class="section-kicker">Users</p>
+            <h2>Danh sách tài khoản</h2>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Email</th>
+                <th>Tên</th>
+                <th>Role</th>
+                <th>Verified</th>
+                <th>Disabled</th>
+                <th>Created</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="usersTable"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card admin-card">
+        <div class="card-heading">
+          <div>
+            <p class="section-kicker">Bookings</p>
+            <h2>Booking mới nhất</h2>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã</th>
+                <th>User</th>
+                <th>Điểm đón</th>
+                <th>Điểm đến</th>
+                <th>Xe</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="bookingsTable"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card admin-card">
+        <div class="card-heading">
+          <div>
+            <p class="section-kicker">Audit</p>
+            <h2>Audit log gần nhất</h2>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Entity</th>
+              </tr>
+            </thead>
+            <tbody id="auditTable"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -3,100 +3,88 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>V-VoiceRide Demo</title>
+    <title>V-VoiceRide Login</title>
     <link rel="stylesheet" href="/static/styles.css" />
-    <script src="/static/app.js?v=mobile-ui-1" defer></script>
+    <script src="/static/auth.js?v=prod-db-deploy-1" defer></script>
   </head>
   <body>
-    <main class="app-shell">
-      <header class="top-bar" aria-label="Thông tin ứng dụng">
+    <main class="app-shell auth-shell">
+      <header class="hero">
         <div>
-          <p class="app-label">Demo đặt xe</p>
+          <p class="eyebrow">Production auth</p>
           <h1>V-VoiceRide</h1>
+          <p class="hero-copy">
+            Đăng nhập để đặt xe mô phỏng bằng giọng nói. Tài khoản mới cần xác minh email
+            trước khi đăng nhập.
+          </p>
         </div>
-        <span class="demo-pill">Local</span>
+        <div class="hero-badge">
+          <span class="badge-dot"></span>
+          Auth + RBAC
+        </div>
       </header>
 
-      <section class="voice-panel" aria-labelledby="mainPrompt">
-        <p class="status-label">Trạng thái</p>
-        <p id="status" class="status-text" aria-live="polite">
-          Sẵn sàng ghi âm hoặc nhập tin nhắn.
-        </p>
+      <p id="pageStatus" class="form-status page-status" role="status"></p>
 
-        <h2 id="mainPrompt">Bạn muốn đi đâu?</h2>
-        <p class="prompt-copy">
-          Nói điểm đón, điểm đến và loại xe. Tôi sẽ đọc lại trước khi tạo booking.
-        </p>
-
-        <section class="inline-chat" aria-labelledby="chatTitle">
-          <div class="section-heading">
-            <p class="section-kicker">Hội thoại</p>
-            <h2 id="chatTitle">Theo dõi câu trả lời</h2>
-          </div>
-          <div id="chatLog" aria-live="polite"></div>
-        </section>
-
-        <button
-          id="recordButton"
-          class="mic-button"
-          type="button"
-          aria-describedby="status"
-          aria-pressed="false"
-        >
-          <span class="mic-symbol" aria-hidden="true"></span>
-          <span class="mic-text">Bắt đầu nói</span>
-        </button>
-
-        <form id="chatForm" class="chat-form">
-          <label for="chatInput">Nhập yêu cầu đặt xe</label>
-          <div class="input-row">
+      <section class="auth-grid">
+        <form id="loginForm" class="card auth-card">
+          <p class="section-kicker">Login</p>
+          <h2>Đăng nhập</h2>
+          <label>
+            Email
+            <input name="email" autocomplete="email" type="email" required />
+          </label>
+          <label>
+            Mật khẩu
             <input
-              id="chatInput"
-              autocomplete="off"
-              placeholder="Ví dụ: Đặt xe từ Mỹ Đình đến Bạch Mai"
-              type="text"
+              name="password"
+              autocomplete="current-password"
+              type="password"
+              minlength="8"
+              required
             />
-            <button class="send-button" type="submit">Gửi</button>
-          </div>
+          </label>
+          <button class="primary-button" type="submit">Đăng nhập</button>
+          <p id="loginStatus" class="form-status" role="status"></p>
         </form>
 
-      </section>
+        <form id="registerForm" class="card auth-card">
+          <p class="section-kicker">Register</p>
+          <h2>Đăng ký user</h2>
+          <label>
+            Tên hiển thị
+            <input name="display_name" autocomplete="name" type="text" maxlength="120" required />
+          </label>
+          <label>
+            Email
+            <input name="email" autocomplete="email" type="email" required />
+          </label>
+          <label>
+            Mật khẩu
+            <input
+              name="password"
+              autocomplete="new-password"
+              type="password"
+              minlength="8"
+              maxlength="128"
+              required
+            />
+          </label>
+          <button class="primary-button" type="submit">Đăng ký</button>
+          <p id="registerStatus" class="form-status" role="status"></p>
+        </form>
 
-      <section class="trip-card" aria-labelledby="tripTitle">
-        <div class="section-heading">
-          <p class="section-kicker">Tóm tắt chuyến đi</p>
-          <h2 id="tripTitle">Kiểm tra trước khi xác nhận</h2>
-        </div>
-        <dl class="state-list">
-          <div>
-            <dt>Điểm đón</dt>
-            <dd id="pickupValue">Chưa có</dd>
-          </div>
-          <div>
-            <dt>Điểm đến</dt>
-            <dd id="destinationValue">Chưa có</dd>
-          </div>
-          <div>
-            <dt>Loại xe</dt>
-            <dd id="vehicleValue">Chưa có</dd>
-          </div>
-          <div>
-            <dt>Xác nhận</dt>
-            <dd id="confirmedValue">Chưa xác nhận</dd>
-          </div>
-        </dl>
+        <form id="resendForm" class="card auth-card">
+          <p class="section-kicker">Verify email</p>
+          <h2>Gửi lại email xác minh</h2>
+          <label>
+            Email
+            <input name="email" autocomplete="email" type="email" required />
+          </label>
+          <button class="secondary-button" type="submit">Gửi lại xác minh</button>
+          <p id="resendStatus" class="form-status" role="status"></p>
+        </form>
       </section>
-
-      <section class="booking-card" aria-labelledby="bookingTitle">
-        <div class="section-heading">
-          <p class="section-kicker">Booking</p>
-          <h2 id="bookingTitle">Trạng thái đặt xe</h2>
-        </div>
-        <div id="bookingState" class="empty-state">
-          Chưa tạo booking. Booking chỉ được tạo sau khi bạn xác nhận rõ ràng.
-        </div>
-      </section>
-
     </main>
   </body>
 </html>

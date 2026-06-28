@@ -1,7 +1,9 @@
 from dataclasses import asdict
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
+from auth.dependencies import require_user, verify_csrf
+from database.models import User
 from schemas import SpeechAudio, SpeechText
 from speech import (
     create_speech_to_text_service,
@@ -13,8 +15,11 @@ from speech import (
 router = APIRouter(prefix="/speech", tags=["speech"])
 
 
-@router.post("/transcribe")
-def transcribe(speech_audio: SpeechAudio) -> dict[str, object]:
+@router.post("/transcribe", dependencies=[Depends(verify_csrf)])
+def transcribe(
+    speech_audio: SpeechAudio,
+    _user: User = Depends(require_user),
+) -> dict[str, object]:
     if not is_speech_to_text_enabled():
         raise HTTPException(status_code=503, detail="STT đang bị tắt bởi STT_ENABLED=false.")
 
@@ -26,8 +31,11 @@ def transcribe(speech_audio: SpeechAudio) -> dict[str, object]:
     return asdict(speech_text)
 
 
-@router.post("/synthesize")
-def synthesize(speech_text: SpeechText) -> dict[str, object]:
+@router.post("/synthesize", dependencies=[Depends(verify_csrf)])
+def synthesize(
+    speech_text: SpeechText,
+    _user: User = Depends(require_user),
+) -> dict[str, object]:
     if not is_text_to_speech_enabled():
         raise HTTPException(status_code=503, detail="TTS đang bị tắt bởi TTS_ENABLED=false.")
 
