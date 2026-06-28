@@ -1,121 +1,152 @@
-# Product Brief: Trợ Lý Đặt Xe An Toàn (V-VoiceRide)
+# Product Brief: V-VoiceRide
 
 ## Executive Summary
 
-**Trợ Lý Đặt Xe An Toàn** là một responsive web app mobile-first cho phép người dùng đặt xe giả lập bằng giọng nói tiếng Việt, tập trung vào các nhóm khó thao tác app truyền thống như người lớn tuổi, người khiếm thị và người đang bận tay/mắt. Sản phẩm dùng STT, TTS và LLM để hiểu nhu cầu đặt xe, hỏi lại khi thông tin thiếu hoặc mơ hồ, cho phép sửa từng phần bằng giọng nói, yêu cầu xác nhận rõ trước khi đặt, và đọc thông tin xe/tài xế sau khi đặt.
+V-VoiceRide là một web app FastAPI mô phỏng đặt xe bằng giọng nói tiếng Việt. Sản phẩm giúp user đã đăng nhập tạo booking giả lập bằng voice hoặc text, trong đó backend kiểm soát toàn bộ conversation state và chỉ persist booking sau bước readback + confirmation hợp lệ.
 
-Vấn đề không chỉ là "đặt xe nhanh hơn". Với nhóm người yếu thế, rủi ro thật nằm ở việc đặt sai điểm đến, chọn sai điểm đón, không biết sửa khi hệ thống hiểu sai, hoặc lên nhầm xe. Vì vậy concept AI-first của sản phẩm là: **LLM hiểu và sửa hội thoại; state machine giữ an toàn**. MVP không cần tích hợp dịch vụ đặt xe thật, nhưng phải chứng minh được trải nghiệm voice safety end-to-end từ lúc người dùng nói nhu cầu đến lúc họ có đủ thông tin để lên đúng xe.
+Implementation hiện tại gồm:
 
-MVP cần hoàn thành trong 4 tuần dưới dạng web/app hoàn chỉnh, deployed online có URL truy cập, có đăng nhập, phân quyền User/Admin, UI/UX hoàn chỉnh, quản lý user, và một luồng đặt xe giả lập đủ thuyết phục để đánh giá khả năng hỗ trợ người dùng.
+- FastAPI phục vụ web pages và JSON APIs cùng origin.
+- Frontend HTML/CSS/JavaScript thuần cho auth, user app và admin dashboard.
+- PostgreSQL lưu user, auth session, verification token, conversation state, conversation turns, booking, audit log và rate limit events.
+- Auth email/password với email verification, session cookie `HttpOnly`, CSRF và RBAC hai role: `user`, `admin`.
+- User dùng `/app` để đặt booking qua voice/text.
+- Admin dùng `/admin` để xem user, khóa/mở khóa user thường, xem booking, đổi booking status và xem audit log.
+- STT/TTS chạy qua backend providers cấu hình bằng biến môi trường.
+- LLM chọn dialogue action có cấu trúc; deterministic workflows cập nhật state và tạo reply.
+- Vietmap resolver xử lý location candidate cho điểm đón/điểm đến mơ hồ.
 
-## The Problem
+Giá trị cốt lõi của V-VoiceRide là "voice-safe booking": người dùng có thể nói tự nhiên, nhưng hệ thống vẫn giữ được ranh giới an toàn giữa AI interpretation và booking persistence.
 
-App đặt xe hiện tại giả định người dùng có thể nhìn màn hình, nhập địa chỉ, đọc thông tin, chọn đúng điểm đón, hiểu trạng thái tài xế và tự sửa lỗi khi nhập sai. Giả định này tạo rào cản lớn cho:
+## Problem
 
-- **Người lớn tuổi:** khó nhập địa chỉ, khó đọc thông tin nhỏ, dễ bối rối khi có nhiều lựa chọn.
-- **Người khiếm thị:** không thể dựa vào màn hình làm kênh kiểm chứng chính.
-- **Người đang lái xe hoặc bận tay/mắt:** cần thao tác ngắn, không gây mất tập trung.
+Người dùng gặp nhiều rủi ro khi đặt xe bằng giao diện truyền thống hoặc voice assistant thiếu guardrail:
 
-Các pain point nghiêm trọng nhất là:
+- Dễ nhập sai điểm đón hoặc điểm đến.
+- Khó biết hệ thống đã hiểu chính xác thông tin nào.
+- Khó sửa một phần thông tin sau khi hệ thống hiểu sai.
+- Dễ tạo booking quá sớm nếu hệ thống coi các câu đồng ý mơ hồ là consent.
 
-- Đặt sai điểm đến.
-- Chọn sai điểm đón.
-- Lên nhầm xe.
-- Không biết sửa khi AI/app hiểu sai.
+V-VoiceRide giải quyết vấn đề này bằng conversation state phía backend, required slots, readback, revision guard và explicit confirmation boundary.
 
-Nếu voice assistant chỉ nhận lệnh nhanh nhưng không xác nhận, không cho sửa từng phần, hoặc tự đoán khi thiếu thông tin, nó có thể làm vấn đề nguy hiểm hơn. Sản phẩm phải ưu tiên cảm giác kiểm soát và an toàn, không chỉ tối ưu tốc độ.
+## Current Solution
 
-## The Solution
+Luồng sản phẩm chính:
 
-Trợ Lý Đặt Xe An Toàn cung cấp một luồng đặt xe bằng hội thoại tiếng Việt:
+1. User đăng ký, xác minh email và đăng nhập.
+2. User mở `/app`, bắt đầu conversation mới hoặc tiếp tục conversation cũ.
+3. User ghi âm hoặc nhập text.
+4. Voice input được browser thu bằng `MediaRecorder` và gửi về `/conversation/voice`.
+5. Backend STT chuyển audio thành transcript.
+6. Dialogue agent dùng LLM để chọn action có cấu trúc.
+7. Policy kiểm tra action theo state hiện tại.
+8. Workflow deterministic cập nhật `ConversationContext`.
+9. Assistant hỏi lại nếu thiếu pickup, destination hoặc vehicle type.
+10. Vietmap resolver trả location candidates khi địa điểm mơ hồ.
+11. Assistant đọc/hiển thị summary khi đủ required slots.
+12. Confirmation hợp lệ tạo `MockBooking` và persist vào bảng `bookings`.
+13. Admin theo dõi booking trên dashboard và cập nhật status khi vận hành demo.
 
-1. Người dùng nói nhu cầu đi lại tự nhiên.
-2. Hệ thống chuyển giọng nói thành text và dùng LLM để hiểu intent, điểm đón, điểm đến, loại xe và yêu cầu sửa lỗi.
-3. Hệ thống kiểm tra thông tin còn thiếu hoặc mơ hồ.
-4. Nếu cần, hệ thống hỏi lại bằng câu ngắn, dễ hiểu.
-5. Trước khi đặt, hệ thống đọc lại điểm đón, điểm đến và loại xe.
-6. Chỉ khi người dùng nói **"xác nhận đặt xe"**, hệ thống mới tạo booking giả lập.
-7. Sau booking, hệ thống đọc thông tin nhận diện xe/tài xế và tiếp tục hỗ trợ đến trạng thái "người dùng đã lên xe an toàn".
+## Safety Model
 
-Với địa chỉ mơ hồ, MVP dùng geocoding API trong phạm vi Hà Nội để đề xuất tối đa 2-3 ứng viên, sau đó yêu cầu người dùng chọn/xác nhận bằng giọng nói.
+Các guardrail chính:
 
-## What Makes This Different
+- Client chỉ gửi `session_id` và input.
+- Backend load `ConversationContext` từ PostgreSQL theo `(user_id, client_session_id)`.
+- `draft_revision` tăng khi draft thay đổi.
+- `confirmation_revision` ghi lại revision tại thời điểm readback.
+- Confirmation chỉ hợp lệ khi revision của readback khớp draft hiện tại.
+- Booking được persist trong cùng transaction với conversation reply.
+- Conversation history và booking ownership luôn gắn với current user.
 
-Điểm khác biệt của sản phẩm là định vị **safety-first voice booking**, không phải voice UI phụ trợ. Trợ lý không chỉ tạo booking, mà hỗ trợ cả hành trình từ ý định đi lại đến lúc lên đúng xe.
+## Users
 
-Các nguyên tắc khác biệt:
+### User
 
-- **Ambiguous yes is not booking consent:** "ừ", "ok", "đúng rồi" không đủ để đặt xe; hệ thống hướng dẫn người dùng nói "xác nhận đặt xe".
-- **Partial correction first:** người dùng có thể nói "không phải X, là Y", "đổi sang xe 4 chỗ", "điểm đón là cổng số 2" mà không phải đặt lại từ đầu.
-- **Risk-based clarification:** hệ thống hỏi lại khi thông tin high-risk như điểm đón, điểm đến hoặc loại xe bị thiếu/mơ hồ/confidence thấp.
-- **Door-to-car support:** success không dừng ở booking created; success là người dùng có đủ thông tin để lên đúng xe.
+User có thể:
 
-## Who This Serves
+- Đăng ký tài khoản.
+- Xác minh email.
+- Đăng nhập và đăng xuất.
+- Tạo booking giả lập bằng voice hoặc text.
+- Xem summary hiện tại gồm pickup, destination, vehicle type và confirmation state.
+- Mở lại conversation history của chính mình.
+- Nghe lại TTS audio từ assistant reply khi backend trả audio.
 
-**Primary users**
+### Admin
 
-- Người lớn tuổi cần đi bệnh viện, cơ quan hành chính, hoặc các điểm đến quen thuộc nhưng khó thao tác app.
-- Người khiếm thị cần đặt xe và kiểm chứng thông tin bằng giọng nói thay vì màn hình.
-- Người đang bận tay/mắt, cần thao tác ngắn và an toàn.
+Admin có thể:
 
-**Secondary users**
+- Đăng nhập bằng tài khoản bootstrap từ `ADMIN_USERS_JSON`.
+- Xem danh sách user.
+- Khóa hoặc mở khóa user thường.
+- Xem danh sách booking.
+- Đổi booking status từ `confirmed` sang `cancelled` hoặc `completed`.
+- Xem audit log gần nhất.
 
-- Người chăm sóc/người thân muốn người dùng yếu thế tự di chuyển an toàn hơn.
-- Admin vận hành demo, quản lý user và theo dõi booking giả lập.
+## Current Capabilities
 
-## MVP Scope
+- Responsive FastAPI web app.
+- HTML/CSS/JavaScript frontend.
+- Auth email/password.
+- Email verification.
+- Session cookie `HttpOnly`.
+- CSRF protection cho mutation.
+- RBAC `user` và `admin`.
+- Voice input qua `MediaRecorder`.
+- Text fallback.
+- Conversation history theo user.
+- Server-side STT providers: `zipformer`, `openai`, `mock`.
+- Server-side TTS providers: `openai`, `piper`, `fpt_ai`, `mock`.
+- LLM dialogue action selection qua OpenAI JSON provider.
+- Dialogue policy và deterministic workflows.
+- Vietmap location search.
+- Candidate selection cho location mơ hồ.
+- Booking persistence sau confirmation.
+- Booking status: `confirmed`, `cancelled`, `completed`.
+- Admin dashboard cho user, booking và audit log.
+- Rate limiting cho auth flows.
+- Dockerfile, Docker Compose local, Alembic migration và Terraform mẫu cho Cloud Run.
 
-**In scope**
+## Differentiation
 
-- Responsive web app mobile-first, deployed online.
-- Đăng ký/đăng nhập.
-- Phân quyền User/Admin.
-- Admin quản lý user và xem booking giả lập.
-- Màn hình đặt xe bằng voice.
-- Transcript hội thoại.
-- STT tiếng Việt.
-- TTS tiếng Việt.
-- LLM hiểu điểm đón, điểm đến, loại xe và yêu cầu sửa lỗi.
-- Hỏi lại khi thiếu hoặc mơ hồ.
-- Sửa từng phần bằng giọng nói.
-- Câu xác nhận bắt buộc: **"xác nhận đặt xe"**.
-- Booking giả lập với tài xế, xe, biển số, màu xe, ETA.
-- 5 trạng thái chuyến xe: đang tìm tài xế, đã có tài xế, tài xế đang đến, tài xế đã đến điểm đón, người dùng đã lên xe an toàn.
-- Đọc lại thông tin xe/tài xế sau booking.
-- Real geocoding API trong phạm vi Hà Nội.
+V-VoiceRide tách rõ hai trách nhiệm:
 
-**Out of scope**
+- AI layer hiểu câu nói và đề xuất action.
+- Workflow layer quyết định state mutation và booking creation.
 
-- Gọi tài xế thật.
-- Thanh toán.
-- Tích hợp Grab/Be/Gojek thật.
-- Mobile app native.
-- Bản đồ realtime đầy đủ như app gọi xe thương mại.
+Cách tách này giúp sản phẩm vừa hỗ trợ hội thoại tự nhiên, vừa giữ được các invariant quan trọng:
+
+- Required slots phải đủ trước readback.
+- Readback phải đúng revision hiện tại.
+- Confirmation phải đi qua backend policy.
+- Booking persistence phải do backend thực hiện.
 
 ## Success Criteria
 
-MVP sẽ được đánh giá bằng một test set khoảng 20 scenarios tiếng Việt, bao gồm flow đặt xe bình thường, thiếu thông tin, sửa lỗi và địa chỉ mơ hồ/geocoding.
+Một demo đạt yêu cầu khi:
 
-Ngưỡng thành công ban đầu:
+- User đăng ký, verify email và đăng nhập được.
+- User tạo conversation và gửi voice/text được.
+- Voice path tạo transcript và đi vào cùng dialogue flow với text.
+- Text fallback hoàn thành flow đặt booking.
+- Assistant hỏi lại khi thiếu required slots.
+- Assistant trình bày location candidates khi Vietmap trả nhiều kết quả.
+- User chọn được location candidate.
+- Assistant readback summary trước confirmation.
+- Booking được persist sau confirmation hợp lệ.
+- Booking bị chặn khi confirmation stale.
+- Admin xem được user, booking và audit log.
+- Admin đổi được booking status từ `confirmed` sang `cancelled` hoặc `completed`.
 
-- **Booking Completion Rate:** >= 80%.
-- **Critical Error Rate:** 0% trong demo scenarios.
-- **Correction Success Rate:** >= 70%.
-- **STT Vietnamese Accuracy:** >= 85% với câu lệnh rõ trong môi trường ít ồn.
-- **Time to Booking:** <= 90 giây cho flow bình thường.
-- **User Trust/Satisfaction:** >= 4/5.
+## Key Risks
 
-Critical error bao gồm đặt sai điểm đến/điểm đón hoặc tạo booking khi người dùng chưa nói "xác nhận đặt xe".
+- STT tiếng Việt giảm chất lượng trong môi trường ồn.
+- LLM action selection phụ thuộc prompt/schema và cần test regression.
+- Vietmap latency hoặc kết quả nhiều candidate có thể làm flow chậm.
+- TTS backend phụ thuộc provider/model được cấu hình.
+- UI JavaScript thuần cần giữ kỷ luật để tránh logic client-side phình ra ngoài vai trò hiển thị.
 
-## Key Risks and Guardrails
+## Positioning
 
-- **STT nghe sai địa danh tiếng Việt:** dùng geocoding candidates, read-back và xác nhận.
-- **LLM đoán bừa khi thiếu thông tin:** required slots do state machine kiểm soát; thiếu thông tin thì phải hỏi lại.
-- **Người dùng sửa một phần nhưng hệ thống mất state cũ:** lưu booking state theo slot và chỉ cập nhật slot liên quan.
-- **Demo chậm do nhiều API:** cache geocoding phổ biến, giới hạn số API calls, mock booking nhanh và có fallback nhập text/manual.
-
-## Vision
-
-Nếu MVP thành công, Trợ Lý Đặt Xe An Toàn có thể phát triển thành lớp trợ lý di chuyển dễ tiếp cận cho nhiều dịch vụ mobility, không chỉ đặt xe giả lập. Sản phẩm có thể mở rộng sang tích hợp gọi xe thật, hỗ trợ người chăm sóc, chia sẻ hành trình an toàn, cảnh báo lên nhầm xe, và các workflow di chuyển cho người yếu thế trong đô thị.
-
-Tầm nhìn dài hạn là một trợ lý giọng nói tiếng Việt giúp người dùng yếu thế tự tin di chuyển độc lập hơn, với AI không chỉ "hiểu lời nói", mà còn biết khi nào phải hỏi lại để bảo vệ người dùng.
+> V-VoiceRide là một FastAPI web app mô phỏng đặt xe bằng voice/text tiếng Việt, tập trung vào confirmation safety, backend-owned conversation state, Vietmap geocoding, server-side STT/TTS và admin dashboard vận hành demo.

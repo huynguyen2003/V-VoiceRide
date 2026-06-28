@@ -69,6 +69,16 @@ resource "google_secret_manager_secret" "vietmap_api_key" {
   depends_on = [google_project_service.apis]
 }
 
+resource "google_secret_manager_secret" "database_url" {
+  secret_id = "v-voiceride-database-url"
+
+  replication {
+    auto {}
+  }
+
+  depends_on = [google_project_service.apis]
+}
+
 resource "google_secret_manager_secret_iam_member" "openai_access" {
   secret_id = google_secret_manager_secret.openai_api_key.id
   role      = "roles/secretmanager.secretAccessor"
@@ -77,6 +87,12 @@ resource "google_secret_manager_secret_iam_member" "openai_access" {
 
 resource "google_secret_manager_secret_iam_member" "vietmap_access" {
   secret_id = google_secret_manager_secret.vietmap_api_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.cloud_run.email}"
+}
+
+resource "google_secret_manager_secret_iam_member" "database_url_access" {
+  secret_id = google_secret_manager_secret.database_url.id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.cloud_run.email}"
 }
@@ -154,6 +170,17 @@ resource "google_cloud_run_v2_service" "app" {
       }
 
       env {
+        name = "DATABASE_URL"
+
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.database_url.secret_id
+            version = "latest"
+          }
+        }
+      }
+
+      env {
         name = "OPENAI_API_KEY"
 
         value_source {
@@ -179,6 +206,7 @@ resource "google_cloud_run_v2_service" "app" {
 
   depends_on = [
     google_project_service.apis,
+    google_secret_manager_secret_iam_member.database_url_access,
     google_secret_manager_secret_iam_member.openai_access,
     google_secret_manager_secret_iam_member.vietmap_access
   ]
