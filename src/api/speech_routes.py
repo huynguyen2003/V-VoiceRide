@@ -1,8 +1,10 @@
+import base64
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from auth.dependencies import require_user, verify_csrf
+from core import record_metric
 from database.models import User
 from schemas import SpeechAudio, SpeechText
 from speech import (
@@ -26,7 +28,26 @@ def transcribe(
     try:
         speech_text = create_speech_to_text_service().transcribe(speech_audio)
     except Exception as exc:
+        record_metric(
+            "stt_failed",
+            module="stt",
+            session_id=speech_audio.session_id,
+            stt_error=True,
+            stt_error_type=exc.__class__.__name__,
+        )
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    record_metric(
+        "stt_completed",
+        module="stt",
+        session_id=speech_audio.session_id,
+        stt_provider=speech_text.provider,
+        stt_latency_ms=speech_text.latency_ms,
+        audio_size_bytes=_audio_size_bytes(speech_audio.audio_base64),
+        transcript_chars=len(speech_text.text),
+        transcript_words=len(speech_text.text.split()),
+        empty_transcript=not bool(speech_text.text.strip()),
+        stt_error=False,
+    )
 
     return asdict(speech_text)
 
@@ -45,3 +66,12 @@ def synthesize(
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     return asdict(speech_audio)
+
+
+def _audio_size_bytes(audio_base64: str | None) -> int | None:
+    if not audio_base64:
+        return None
+    try:
+        return len(base64.b64decode(audio_base64))
+    except Exception:
+        return None

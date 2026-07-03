@@ -1,0 +1,29 @@
+{
+  "run_id": "2026-06-28T15:32:41.603328+00:00",
+  "config": {
+    "llm_model": "gpt-4o-mini",
+    "mode": "e2e_voice_piper",
+    "stt_enabled": true,
+    "stt_provider": "zipformer",
+    "tts_enabled": true,
+    "tts_provider": "piper",
+    "tts_model_path": "C:\\Users\\lapto\\C2-App-161\\tmp\\tts\\baohan250626.onnx",
+    "tts_config_path": "C:\\Users\\lapto\\C2-App-161\\tmp\\tts\\config.json",
+    "vietmap_enabled": true,
+    "voice_dir": "data\\voice"
+  },
+  "metrics": {
+    "total": 20,
+    "measured": 18,
+    "skipped": 2,
+    "errors": 0,
+    "total_turns": 63,
+    "real_turns": 34,
+    "auto_turns": 29,
+    "module_success": {
+      "stt_success_rate": 1.0,
+      "tts_success_rate": 1.0,
+      "map_error_rate": 0.0
+    }
+  }
+}

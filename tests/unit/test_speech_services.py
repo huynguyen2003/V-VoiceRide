@@ -1,4 +1,6 @@
 from pathlib import Path
+import sys
+import types
 
 import pytest
 
@@ -13,6 +15,7 @@ from speech import (
 from speech.speech_to_text import ZipformerSpeechToTextError, ZipformerSpeechToTextService
 from speech.speech_to_text.zipformer import ZipformerRecognizer, load_zipformer_config
 from speech.text_to_speech import FPTAITextToSpeechService, PiperTextToSpeechService
+from speech.text_to_speech.piper_tts import _load_voice
 
 
 def test_mock_speech_to_text_returns_speech_text() -> None:
@@ -52,6 +55,9 @@ def test_mock_text_to_speech_returns_speech_audio() -> None:
         audio_base64="YXVkaW8=",
         mime_type="audio/mpeg",
         language="vi",
+        provider=None,
+        latency_ms=None,
+        audio_size_bytes=None,
     )
 
 
@@ -78,6 +84,60 @@ def test_piper_tts_defaults_to_current_local_model(monkeypatch) -> None:
 
     assert service._model_path == project_root / "tmp/tts/vi_VN-vais1000-medium.onnx"
     assert service._config_path == project_root / "tmp/tts/vi_VN-vais1000-medium.onnx.json"
+
+
+def test_piper_tts_returns_metadata_with_fake_runtime(monkeypatch, tmp_path) -> None:
+    model_path = tmp_path / "voice.onnx"
+    config_path = tmp_path / "voice.onnx.json"
+    model_path.write_bytes(b"fake-model")
+    config_path.write_text("{}", encoding="utf-8")
+
+    class FakePiperVoice:
+        @classmethod
+        def load(cls, model_path: str, config_path: str, use_cuda: bool) -> "FakePiperVoice":
+            assert Path(model_path).exists()
+            assert Path(config_path).exists()
+            assert use_cuda is False
+            return cls()
+
+        def synthesize_wav(self, text: str, wav_file, syn_config=None) -> None:
+            assert "Xin chào" in text
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(16000)
+            wav_file.writeframes(b"\x00\x00" * 160)
+
+    class FakeSynthesisConfig:
+        def __init__(self, **kwargs) -> None:
+            self.kwargs = kwargs
+
+    fake_piper = types.ModuleType("piper")
+    fake_piper.PiperVoice = FakePiperVoice
+    fake_piper.SynthesisConfig = FakeSynthesisConfig
+    monkeypatch.setitem(sys.modules, "piper", fake_piper)
+    _load_voice.cache_clear()
+
+    try:
+        service = PiperTextToSpeechService(
+            model_path=str(model_path),
+            config_path=str(config_path),
+            use_cuda=False,
+        )
+        result = service.synthesize(
+            SpeechText(session_id="session-1", text="Xin chào", speaker="assistant")
+        )
+    finally:
+        _load_voice.cache_clear()
+
+    assert result.provider == "piper"
+    assert result.mime_type == "audio/wav"
+    assert result.latency_ms is not None
+    assert result.latency_ms >= 0
+    assert result.audio_size_bytes is not None
+    assert result.audio_size_bytes > 0
+    assert result.audio_duration_sec == 0.01
+    assert result.real_time_factor is not None
+    assert result.real_time_factor >= 0
 
 
 def test_speech_factory_defaults_to_zipformer(monkeypatch) -> None:

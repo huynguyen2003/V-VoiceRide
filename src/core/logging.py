@@ -7,6 +7,7 @@ from typing import Any
 
 _SENSITIVE_FIELDS = {
     "assistant_message",
+    "map_query",
     "transcript",
     "tts_text",
     "user_message",

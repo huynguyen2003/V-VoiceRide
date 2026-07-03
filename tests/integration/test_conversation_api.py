@@ -48,6 +48,9 @@ class FakeTextToSpeechService:
             audio_base64="ZmFrZS1hdWRpbw==",
             mime_type="audio/mpeg",
             language=speech_text.language,
+            provider="fake-tts",
+            latency_ms=7,
+            audio_size_bytes=10,
         )
 
 
@@ -159,6 +162,11 @@ def test_conversation_chat_endpoint_updates_booking_context(monkeypatch, user_cl
         "audio_path": None,
         "mime_type": "audio/mpeg",
         "language": "vi",
+        "provider": "fake-tts",
+        "latency_ms": 7,
+        "audio_size_bytes": 10,
+        "audio_duration_sec": None,
+        "real_time_factor": None,
     }
     assert data["ready_for_confirmation"] is True
     assert data["confirmed"] is False
@@ -255,6 +263,11 @@ def test_conversation_voice_endpoint_transcribes_then_updates_context(monkeypatc
         "audio_path": None,
         "mime_type": "audio/mpeg",
         "language": "vi",
+        "provider": "fake-tts",
+        "latency_ms": 7,
+        "audio_size_bytes": 10,
+        "audio_duration_sec": None,
+        "real_time_factor": None,
     }
 
 
