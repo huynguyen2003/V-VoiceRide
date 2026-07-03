@@ -434,9 +434,6 @@ function appendConversationReply(reply) {
   const messageElement = appendChatMessage("assistant", reply.assistant_message);
   attachReplayButton(messageElement, reply);
   scrollChatToLatest();
-  if (reply.audio_key) {
-    appendChatMessage("assistant", `Audio thu sẵn: ${reply.audio_key}`);
-  }
 }
 
 async function sendChatMessage(message) {
