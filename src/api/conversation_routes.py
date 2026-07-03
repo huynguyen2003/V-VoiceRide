@@ -1,3 +1,4 @@
+import base64
 from dataclasses import asdict
 import logging
 from time import perf_counter
@@ -6,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from auth.dependencies import require_user, verify_csrf
-from core import log_event
+from core import log_event, record_metric
 from database.conversation_store import ConversationPersistenceError, ConversationStore
 from database.models import User
 from database.session import get_session
@@ -30,6 +31,37 @@ from speech import (
 
 router = APIRouter(prefix="/conversation", tags=["conversation"])
 logger = logging.getLogger(__name__)
+
+
+@router.get("/sessions")
+def sessions(
+    user: User = Depends(require_user),
+    db: Session = Depends(get_session),
+) -> dict[str, object]:
+    store = ConversationStore(db)
+    items = []
+    for session in store.list_sessions(user.id):
+        context = store.load_context(user.id, session.client_session_id)
+        turns = store.list_turns(user.id, session.client_session_id)
+        first_user_turn = next((turn for turn in turns if turn.role == "user"), None)
+        items.append(
+            {
+                "session_id": session.client_session_id,
+                "title": _conversation_title(first_user_turn.text if first_user_turn else None),
+                "created_at": session.created_at.isoformat(),
+                "updated_at": session.updated_at.isoformat(),
+                "context": asdict(context),
+                "messages": [
+                    {
+                        "role": turn.role,
+                        "text": turn.text,
+                        "created_at": turn.created_at.isoformat(),
+                    }
+                    for turn in turns
+                ],
+            }
+        )
+    return {"sessions": items}
 
 
 @router.post("/chat", dependencies=[Depends(verify_csrf)])
@@ -60,7 +92,7 @@ def chat(
 
     try:
         reply = create_booking_dialogue_service().handle_turn(turn)
-        _attach_tts_audio(reply)
+        _attach_tts_audio(reply, channel="chat", user_id=user.id)
         store.save_reply(
             user_id=user.id,
             client_session_id=payload.session_id,
@@ -125,6 +157,19 @@ def voice(
             language=speech_text.language,
             user_id=user.id,
         )
+        record_metric(
+            "stt_completed",
+            module="stt",
+            session_id=payload.session_id,
+            user_id=user.id,
+            stt_provider=speech_text.provider,
+            stt_latency_ms=speech_text.latency_ms,
+            audio_size_bytes=_audio_size_bytes(payload.audio_base64),
+            transcript_chars=len(speech_text.text),
+            transcript_words=len(speech_text.text.split()),
+            empty_transcript=not bool(speech_text.text.strip()),
+            stt_error=False,
+        )
         conversation_reply = create_booking_dialogue_service().handle_turn(
             ConversationTurn(
                 session_id=payload.session_id,
@@ -132,7 +177,7 @@ def voice(
                 context=context,
             )
         )
-        _attach_tts_audio(conversation_reply)
+        _attach_tts_audio(conversation_reply, channel="voice", user_id=user.id)
         store.save_reply(
             user_id=user.id,
             client_session_id=payload.session_id,
@@ -155,7 +200,12 @@ def voice(
     )
 
 
-def _attach_tts_audio(reply: ConversationReply) -> None:
+def _attach_tts_audio(
+    reply: ConversationReply,
+    *,
+    channel: str,
+    user_id: int,
+) -> None:
     if not reply.tts_text or not is_text_to_speech_enabled():
         return
 
@@ -168,8 +218,34 @@ def _attach_tts_audio(reply: ConversationReply) -> None:
                 speaker="assistant",
             )
         )
-    except Exception:
+        if reply.tts_audio is not None:
+            log_event(
+                logger,
+                "tts_completed",
+                "TTS synthesis completed for conversation reply.",
+                session_id=reply.session_id,
+                channel=channel,
+                provider=reply.tts_audio.provider,
+                tts_latency_ms=reply.tts_audio.latency_ms,
+                tts_audio_size_bytes=reply.tts_audio.audio_size_bytes,
+                tts_mime_type=reply.tts_audio.mime_type,
+                tts_audio_duration_sec=reply.tts_audio.audio_duration_sec,
+                tts_real_time_factor=reply.tts_audio.real_time_factor,
+                tts_text_chars=len(reply.tts_text),
+                tts_text_words=len(reply.tts_text.split()),
+                user_id=user_id,
+            )
+    except Exception as exc:
         reply.tts_audio = None
+        record_metric(
+            "tts_failed",
+            module="tts",
+            session_id=reply.session_id,
+            channel=channel,
+            tts_error_type=exc.__class__.__name__,
+            tts_text_chars=len(reply.tts_text),
+            tts_text_words=len(reply.tts_text.split()),
+        )
         log_event(
             logger,
             "tts_failed",
@@ -188,21 +264,28 @@ def _log_turn_completed(
     state_before: str | None,
 ) -> None:
     booking_id = reply.context.booking.booking_id if reply.context.booking else None
+    duration_ms = _elapsed_ms(started_at)
+    fields = {
+        "module": "chat",
+        "session_id": reply.session_id,
+        "channel": channel,
+        "state_before": state_before,
+        "state_after": reply.context.state.value,
+        "reply_type": reply.reply_type,
+        "missing_fields": reply.missing_fields,
+        "ready_for_confirmation": reply.ready_for_confirmation,
+        "confirmed": reply.confirmed,
+        "booking_id": booking_id,
+        "booking_created": bool(reply.confirmed and reply.context.booking),
+        "server_duration_ms": duration_ms,
+    }
+    record_metric("conversation_turn_completed", **fields)
     log_event(
         logger,
         "conversation_turn_completed",
         "Conversation turn completed",
-        session_id=reply.session_id,
-        channel=channel,
-        state_before=state_before,
-        state_after=reply.context.state.value,
-        reply_type=reply.reply_type,
-        missing_fields=reply.missing_fields,
-        ready_for_confirmation=reply.ready_for_confirmation,
-        confirmed=reply.confirmed,
-        booking_id=booking_id,
+        **fields,
         assistant_message=reply.assistant_message,
-        duration_ms=_elapsed_ms(started_at),
     )
 
 
@@ -212,6 +295,15 @@ def _log_turn_failed(
     state_before: str | None,
     started_at: float,
 ) -> None:
+    duration_ms = _elapsed_ms(started_at)
+    record_metric(
+        "conversation_turn_failed",
+        module="chat",
+        session_id=session_id,
+        channel=channel,
+        state_before=state_before,
+        server_duration_ms=duration_ms,
+    )
     log_event(
         logger,
         "conversation_turn_failed",
@@ -221,7 +313,7 @@ def _log_turn_failed(
         session_id=session_id,
         channel=channel,
         state_before=state_before,
-        duration_ms=_elapsed_ms(started_at),
+        duration_ms=duration_ms,
     )
 
 
@@ -229,5 +321,23 @@ def _context_state(context: ConversationContext | None) -> str | None:
     return context.state.value if context else None
 
 
+def _conversation_title(text: str | None) -> str:
+    if not text:
+        return "Đoạn chat chưa có tin nhắn"
+    normalized = " ".join(text.split())
+    if len(normalized) <= 48:
+        return normalized
+    return f"{normalized[:45]}..."
+
+
 def _elapsed_ms(started_at: float) -> int:
     return round((perf_counter() - started_at) * 1000)
+
+
+def _audio_size_bytes(audio_base64: str | None) -> int | None:
+    if not audio_base64:
+        return None
+    try:
+        return len(base64.b64decode(audio_base64))
+    except Exception:
+        return None

@@ -1,0 +1,112 @@
+{
+  "run_id": "2026-06-28T14:59:22.514625+00:00",
+  "config": {
+    "llm_model": "gpt-4o-mini",
+    "mode": "text",
+    "stt_enabled": false,
+    "stt_provider": null,
+    "tts_enabled": false,
+    "tts_provider": null,
+    "tts_model_path": null,
+    "tts_config_path": null,
+    "vietmap_enabled": true,
+    "voice_dir": null
+  },
+  "latency_breakdown": {
+    "request_duration_ms": {
+      "count": 63,
+      "min": 1078,
+      "avg": 1843,
+      "p50": 1593,
+      "p95": 3500,
+      "p99": 4962,
+      "max": 4962
+    },
+    "server_duration_ms": {
+      "count": 63,
+      "min": 1066,
+      "avg": 1830,
+      "p50": 1580,
+      "p95": 3485,
+      "p99": 4928,
+      "max": 4928
+    },
+    "unaccounted_ms": {
+      "count": 63,
+      "min": 9,
+      "avg": 14,
+      "p50": 12,
+      "p95": 28,
+      "p99": 35,
+      "max": 35
+    },
+    "stt_latency_ms": null,
+    "stt_real_time_factor": null,
+    "openai_latency_ms": {
+      "count": 63,
+      "min": 638,
+      "avg": 1198,
+      "p50": 962,
+      "p95": 2467,
+      "p99": 4084,
+      "max": 4084
+    },
+    "dialogue_total_ms": {
+      "count": 63,
+      "min": 1045,
+      "avg": 1812,
+      "p50": 1563,
+      "p95": 3463,
+      "p99": 4892,
+      "max": 4892
+    },
+    "action_mapping_ms": {
+      "count": 63,
+      "min": 1045,
+      "avg": 1686,
+      "p50": 1383,
+      "p95": 3034,
+      "p99": 4664,
+      "max": 4664
+    },
+    "state_transition_ms": {
+      "count": 63,
+      "min": 0,
+      "avg": 126,
+      "p50": 165,
+      "p95": 353,
+      "p99": 529,
+      "max": 529
+    },
+    "map_latency_ms": {
+      "count": 34,
+      "min": 156,
+      "avg": 232,
+      "p50": 204,
+      "p95": 429,
+      "p99": 528,
+      "max": 528
+    },
+    "db_context_load_ms": {
+      "count": 63,
+      "min": 1,
+      "avg": 1,
+      "p50": 1,
+      "p95": 1,
+      "p99": 4,
+      "max": 4
+    },
+    "db_save_reply_ms": {
+      "count": 63,
+      "min": 7,
+      "avg": 17,
+      "p50": 19,
+      "p95": 25,
+      "p99": 40,
+      "max": 40
+    },
+    "db_booking_persist_ms": null,
+    "tts_latency_ms": null,
+    "tts_real_time_factor": null
+  }
+}

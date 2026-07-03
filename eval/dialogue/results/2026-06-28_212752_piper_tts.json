@@ -1,0 +1,1086 @@
+{
+  "run_id": "2026-06-28T14:28:07.643156+00:00",
+  "config": {
+    "mode": "tts-only",
+    "tts_enabled": true,
+    "tts_provider": "piper",
+    "tts_model_path": "C:\\Users\\lapto\\C2-App-161\\tmp\\tts\\baohan250626.onnx",
+    "tts_config_path": "C:\\Users\\lapto\\C2-App-161\\tmp\\tts\\config.json",
+    "tts_iterations": 5
+  },
+  "results": [
+    {
+      "sample_id": "short",
+      "iteration": 0,
+      "text_length": 43,
+      "text_words": 9,
+      "status_code": 200,
+      "request_duration_ms": 4401,
+      "module_metrics": {
+        "request_duration_ms": 4401,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 4362,
+          "audio_size_bytes": 125996,
+          "mime_type": "audio/wav",
+          "text_chars": 43,
+          "text_words": 9,
+          "audio_duration_sec": 2.856,
+          "real_time_factor": 1.527
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:27:58.643899+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-short-0",
+            "tts_provider": "piper",
+            "tts_latency_ms": 4362,
+            "tts_audio_size_bytes": 125996,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 43,
+            "tts_text_words": 9,
+            "tts_audio_duration_sec": 2.856,
+            "tts_real_time_factor": 1.527,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 39
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 4362,
+      "audio_size_bytes": 125996,
+      "audio_duration_sec": 2.856,
+      "real_time_factor": 1.527,
+      "mime_type": "audio/wav",
+      "phase": "cold"
+    },
+    {
+      "sample_id": "short",
+      "iteration": 1,
+      "text_length": 43,
+      "text_words": 9,
+      "status_code": 200,
+      "request_duration_ms": 237,
+      "module_metrics": {
+        "request_duration_ms": 237,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 222,
+          "audio_size_bytes": 128556,
+          "mime_type": "audio/wav",
+          "text_chars": 43,
+          "text_words": 9,
+          "audio_duration_sec": 2.914,
+          "real_time_factor": 0.076
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:27:58.877637+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-short-1",
+            "tts_provider": "piper",
+            "tts_latency_ms": 222,
+            "tts_audio_size_bytes": 128556,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 43,
+            "tts_text_words": 9,
+            "tts_audio_duration_sec": 2.914,
+            "tts_real_time_factor": 0.076,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 15
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 222,
+      "audio_size_bytes": 128556,
+      "audio_duration_sec": 2.914,
+      "real_time_factor": 0.076,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "medium",
+      "iteration": 1,
+      "text_length": 92,
+      "text_words": 22,
+      "status_code": 200,
+      "request_duration_ms": 490,
+      "module_metrics": {
+        "request_duration_ms": 490,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 474,
+          "audio_size_bytes": 280108,
+          "mime_type": "audio/wav",
+          "text_chars": 92,
+          "text_words": 22,
+          "audio_duration_sec": 6.351,
+          "real_time_factor": 0.075
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:27:59.370988+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-medium-1",
+            "tts_provider": "piper",
+            "tts_latency_ms": 474,
+            "tts_audio_size_bytes": 280108,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 92,
+            "tts_text_words": 22,
+            "tts_audio_duration_sec": 6.351,
+            "tts_real_time_factor": 0.075,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 16
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 474,
+      "audio_size_bytes": 280108,
+      "audio_duration_sec": 6.351,
+      "real_time_factor": 0.075,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "long",
+      "iteration": 1,
+      "text_length": 205,
+      "text_words": 48,
+      "status_code": 200,
+      "request_duration_ms": 1062,
+      "module_metrics": {
+        "request_duration_ms": 1062,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 1044,
+          "audio_size_bytes": 584236,
+          "mime_type": "audio/wav",
+          "text_chars": 205,
+          "text_words": 48,
+          "audio_duration_sec": 13.247,
+          "real_time_factor": 0.079
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:00.430196+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-long-1",
+            "tts_provider": "piper",
+            "tts_latency_ms": 1044,
+            "tts_audio_size_bytes": 584236,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 205,
+            "tts_text_words": 48,
+            "tts_audio_duration_sec": 13.247,
+            "tts_real_time_factor": 0.079,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 18
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 1044,
+      "audio_size_bytes": 584236,
+      "audio_duration_sec": 13.247,
+      "real_time_factor": 0.079,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "short",
+      "iteration": 2,
+      "text_length": 43,
+      "text_words": 9,
+      "status_code": 200,
+      "request_duration_ms": 260,
+      "module_metrics": {
+        "request_duration_ms": 260,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 245,
+          "audio_size_bytes": 125484,
+          "mime_type": "audio/wav",
+          "text_chars": 43,
+          "text_words": 9,
+          "audio_duration_sec": 2.844,
+          "real_time_factor": 0.086
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:00.697771+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-short-2",
+            "tts_provider": "piper",
+            "tts_latency_ms": 245,
+            "tts_audio_size_bytes": 125484,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 43,
+            "tts_text_words": 9,
+            "tts_audio_duration_sec": 2.844,
+            "tts_real_time_factor": 0.086,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 15
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 245,
+      "audio_size_bytes": 125484,
+      "audio_duration_sec": 2.844,
+      "real_time_factor": 0.086,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "medium",
+      "iteration": 2,
+      "text_length": 92,
+      "text_words": 22,
+      "status_code": 200,
+      "request_duration_ms": 492,
+      "module_metrics": {
+        "request_duration_ms": 492,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 473,
+          "audio_size_bytes": 269868,
+          "mime_type": "audio/wav",
+          "text_chars": 92,
+          "text_words": 22,
+          "audio_duration_sec": 6.118,
+          "real_time_factor": 0.077
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:01.189354+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-medium-2",
+            "tts_provider": "piper",
+            "tts_latency_ms": 473,
+            "tts_audio_size_bytes": 269868,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 92,
+            "tts_text_words": 22,
+            "tts_audio_duration_sec": 6.118,
+            "tts_real_time_factor": 0.077,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 19
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 473,
+      "audio_size_bytes": 269868,
+      "audio_duration_sec": 6.118,
+      "real_time_factor": 0.077,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "long",
+      "iteration": 2,
+      "text_length": 205,
+      "text_words": 48,
+      "status_code": 200,
+      "request_duration_ms": 1004,
+      "module_metrics": {
+        "request_duration_ms": 1004,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 986,
+          "audio_size_bytes": 583212,
+          "mime_type": "audio/wav",
+          "text_chars": 205,
+          "text_words": 48,
+          "audio_duration_sec": 13.224,
+          "real_time_factor": 0.075
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:02.189044+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-long-2",
+            "tts_provider": "piper",
+            "tts_latency_ms": 986,
+            "tts_audio_size_bytes": 583212,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 205,
+            "tts_text_words": 48,
+            "tts_audio_duration_sec": 13.224,
+            "tts_real_time_factor": 0.075,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 18
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 986,
+      "audio_size_bytes": 583212,
+      "audio_duration_sec": 13.224,
+      "real_time_factor": 0.075,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "short",
+      "iteration": 3,
+      "text_length": 43,
+      "text_words": 9,
+      "status_code": 200,
+      "request_duration_ms": 257,
+      "module_metrics": {
+        "request_duration_ms": 257,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 242,
+          "audio_size_bytes": 138284,
+          "mime_type": "audio/wav",
+          "text_chars": 43,
+          "text_words": 9,
+          "audio_duration_sec": 3.135,
+          "real_time_factor": 0.077
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:02.439029+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-short-3",
+            "tts_provider": "piper",
+            "tts_latency_ms": 242,
+            "tts_audio_size_bytes": 138284,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 43,
+            "tts_text_words": 9,
+            "tts_audio_duration_sec": 3.135,
+            "tts_real_time_factor": 0.077,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 15
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 242,
+      "audio_size_bytes": 138284,
+      "audio_duration_sec": 3.135,
+      "real_time_factor": 0.077,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "medium",
+      "iteration": 3,
+      "text_length": 92,
+      "text_words": 22,
+      "status_code": 200,
+      "request_duration_ms": 447,
+      "module_metrics": {
+        "request_duration_ms": 447,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 434,
+          "audio_size_bytes": 264236,
+          "mime_type": "audio/wav",
+          "text_chars": 92,
+          "text_words": 22,
+          "audio_duration_sec": 5.991,
+          "real_time_factor": 0.072
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:02.899410+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-medium-3",
+            "tts_provider": "piper",
+            "tts_latency_ms": 434,
+            "tts_audio_size_bytes": 264236,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 92,
+            "tts_text_words": 22,
+            "tts_audio_duration_sec": 5.991,
+            "tts_real_time_factor": 0.072,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 13
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 434,
+      "audio_size_bytes": 264236,
+      "audio_duration_sec": 5.991,
+      "real_time_factor": 0.072,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "long",
+      "iteration": 3,
+      "text_length": 205,
+      "text_words": 48,
+      "status_code": 200,
+      "request_duration_ms": 1081,
+      "module_metrics": {
+        "request_duration_ms": 1081,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 1062,
+          "audio_size_bytes": 598060,
+          "mime_type": "audio/wav",
+          "text_chars": 205,
+          "text_words": 48,
+          "audio_duration_sec": 13.56,
+          "real_time_factor": 0.078
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:03.978722+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-long-3",
+            "tts_provider": "piper",
+            "tts_latency_ms": 1062,
+            "tts_audio_size_bytes": 598060,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 205,
+            "tts_text_words": 48,
+            "tts_audio_duration_sec": 13.56,
+            "tts_real_time_factor": 0.078,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 19
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 1062,
+      "audio_size_bytes": 598060,
+      "audio_duration_sec": 13.56,
+      "real_time_factor": 0.078,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "short",
+      "iteration": 4,
+      "text_length": 43,
+      "text_words": 9,
+      "status_code": 200,
+      "request_duration_ms": 242,
+      "module_metrics": {
+        "request_duration_ms": 242,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 227,
+          "audio_size_bytes": 127532,
+          "mime_type": "audio/wav",
+          "text_chars": 43,
+          "text_words": 9,
+          "audio_duration_sec": 2.891,
+          "real_time_factor": 0.079
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:04.226027+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-short-4",
+            "tts_provider": "piper",
+            "tts_latency_ms": 227,
+            "tts_audio_size_bytes": 127532,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 43,
+            "tts_text_words": 9,
+            "tts_audio_duration_sec": 2.891,
+            "tts_real_time_factor": 0.079,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 15
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 227,
+      "audio_size_bytes": 127532,
+      "audio_duration_sec": 2.891,
+      "real_time_factor": 0.079,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "medium",
+      "iteration": 4,
+      "text_length": 92,
+      "text_words": 22,
+      "status_code": 200,
+      "request_duration_ms": 463,
+      "module_metrics": {
+        "request_duration_ms": 463,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 446,
+          "audio_size_bytes": 268844,
+          "mime_type": "audio/wav",
+          "text_chars": 92,
+          "text_words": 22,
+          "audio_duration_sec": 6.095,
+          "real_time_factor": 0.073
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:04.688274+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-medium-4",
+            "tts_provider": "piper",
+            "tts_latency_ms": 446,
+            "tts_audio_size_bytes": 268844,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 92,
+            "tts_text_words": 22,
+            "tts_audio_duration_sec": 6.095,
+            "tts_real_time_factor": 0.073,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 17
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 446,
+      "audio_size_bytes": 268844,
+      "audio_duration_sec": 6.095,
+      "real_time_factor": 0.073,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "long",
+      "iteration": 4,
+      "text_length": 205,
+      "text_words": 48,
+      "status_code": 200,
+      "request_duration_ms": 1044,
+      "module_metrics": {
+        "request_duration_ms": 1044,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 1025,
+          "audio_size_bytes": 601644,
+          "mime_type": "audio/wav",
+          "text_chars": 205,
+          "text_words": 48,
+          "audio_duration_sec": 13.642,
+          "real_time_factor": 0.075
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:05.729439+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-long-4",
+            "tts_provider": "piper",
+            "tts_latency_ms": 1025,
+            "tts_audio_size_bytes": 601644,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 205,
+            "tts_text_words": 48,
+            "tts_audio_duration_sec": 13.642,
+            "tts_real_time_factor": 0.075,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 19
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 1025,
+      "audio_size_bytes": 601644,
+      "audio_duration_sec": 13.642,
+      "real_time_factor": 0.075,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "short",
+      "iteration": 5,
+      "text_length": 43,
+      "text_words": 9,
+      "status_code": 200,
+      "request_duration_ms": 284,
+      "module_metrics": {
+        "request_duration_ms": 284,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 270,
+          "audio_size_bytes": 140844,
+          "mime_type": "audio/wav",
+          "text_chars": 43,
+          "text_words": 9,
+          "audio_duration_sec": 3.193,
+          "real_time_factor": 0.085
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:06.021999+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-short-5",
+            "tts_provider": "piper",
+            "tts_latency_ms": 270,
+            "tts_audio_size_bytes": 140844,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 43,
+            "tts_text_words": 9,
+            "tts_audio_duration_sec": 3.193,
+            "tts_real_time_factor": 0.085,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 14
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 270,
+      "audio_size_bytes": 140844,
+      "audio_duration_sec": 3.193,
+      "real_time_factor": 0.085,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "medium",
+      "iteration": 5,
+      "text_length": 92,
+      "text_words": 22,
+      "status_code": 200,
+      "request_duration_ms": 484,
+      "module_metrics": {
+        "request_duration_ms": 484,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 467,
+          "audio_size_bytes": 264748,
+          "mime_type": "audio/wav",
+          "text_chars": 92,
+          "text_words": 22,
+          "audio_duration_sec": 6.002,
+          "real_time_factor": 0.078
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:06.504297+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-medium-5",
+            "tts_provider": "piper",
+            "tts_latency_ms": 467,
+            "tts_audio_size_bytes": 264748,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 92,
+            "tts_text_words": 22,
+            "tts_audio_duration_sec": 6.002,
+            "tts_real_time_factor": 0.078,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 17
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 467,
+      "audio_size_bytes": 264748,
+      "audio_duration_sec": 6.002,
+      "real_time_factor": 0.078,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    },
+    {
+      "sample_id": "long",
+      "iteration": 5,
+      "text_length": 205,
+      "text_words": 48,
+      "status_code": 200,
+      "request_duration_ms": 1129,
+      "module_metrics": {
+        "request_duration_ms": 1129,
+        "server_duration_ms": null,
+        "chat": {},
+        "stt": {},
+        "openai": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "token_usage_missing": false,
+          "json_parse_success": true
+        },
+        "dialogue": {},
+        "map": {
+          "request_count": 0,
+          "success_count": 0,
+          "error_count": 0,
+          "ambiguous_result_count": 0,
+          "no_candidate_count": 0
+        },
+        "db": {},
+        "tts": {
+          "provider": "piper",
+          "latency_ms": 1111,
+          "audio_size_bytes": 606252,
+          "mime_type": "audio/wav",
+          "text_chars": 205,
+          "text_words": 48,
+          "audio_duration_sec": 13.746,
+          "real_time_factor": 0.081
+        },
+        "events": [
+          {
+            "timestamp": "2026-06-28T14:28:07.630873+00:00",
+            "event": "tts_completed",
+            "module": "tts",
+            "session_id": "tts-only-long-5",
+            "tts_provider": "piper",
+            "tts_latency_ms": 1111,
+            "tts_audio_size_bytes": 606252,
+            "tts_mime_type": "audio/wav",
+            "tts_text_chars": 205,
+            "tts_text_words": 48,
+            "tts_audio_duration_sec": 13.746,
+            "tts_real_time_factor": 0.081,
+            "tts_error_type": null
+          }
+        ],
+        "unaccounted_ms": 18
+      },
+      "success": true,
+      "provider": "piper",
+      "tts_latency_ms": 1111,
+      "audio_size_bytes": 606252,
+      "audio_duration_sec": 13.746,
+      "real_time_factor": 0.081,
+      "mime_type": "audio/wav",
+      "phase": "warm"
+    }
+  ],
+  "metrics": {
+    "total_requests": 16,
+    "successful_requests": 16,
+    "success_rate": 1.0,
+    "cold_start_tts_ms": 4362,
+    "warm_tts_p50_ms": 467,
+    "warm_tts_p95_ms": 1111,
+    "warm_tts_p99_ms": 1111,
+    "audio_size_bytes_min": 125484,
+    "audio_size_bytes_avg": 319244,
+    "audio_size_bytes_max": 606252,
+    "audio_duration_sec_min": 2.844,
+    "audio_duration_sec_avg": 7.238,
+    "audio_duration_sec_max": 13.746,
+    "real_time_factor_p50": 0.077,
+    "real_time_factor_p95": 1.527
+  }
+}

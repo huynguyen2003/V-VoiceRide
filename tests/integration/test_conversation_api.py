@@ -48,6 +48,9 @@ class FakeTextToSpeechService:
             audio_base64="ZmFrZS1hdWRpbw==",
             mime_type="audio/mpeg",
             language=speech_text.language,
+            provider="fake-tts",
+            latency_ms=7,
+            audio_size_bytes=10,
         )
 
 
@@ -159,9 +162,54 @@ def test_conversation_chat_endpoint_updates_booking_context(monkeypatch, user_cl
         "audio_path": None,
         "mime_type": "audio/mpeg",
         "language": "vi",
+        "provider": "fake-tts",
+        "latency_ms": 7,
+        "audio_size_bytes": 10,
+        "audio_duration_sec": None,
+        "real_time_factor": None,
     }
     assert data["ready_for_confirmation"] is True
     assert data["confirmed"] is False
+
+
+def test_conversation_sessions_returns_user_history(monkeypatch, user_client) -> None:
+    monkeypatch.setenv("TTS_ENABLED", "false")
+    monkeypatch.setattr(
+        conversation_routes,
+        "create_booking_dialogue_service",
+        lambda: FakeBookingDialogueService(),
+    )
+
+    user_client.post(
+        "/conversation/chat",
+        json={
+            "session_id": "history-session-1",
+            "message": "Tôi muốn đặt xe từ VinUni đến Bạch Mai",
+        },
+    )
+    user_client.post(
+        "/conversation/chat",
+        json={
+            "session_id": "history-session-2",
+            "message": "Đặt xe từ Mỹ Đình đến VinUni",
+        },
+    )
+
+    response = user_client.get("/conversation/sessions")
+
+    assert response.status_code == 200
+    sessions = response.json()["sessions"]
+    session_ids = [session["session_id"] for session in sessions]
+    assert "history-session-1" in session_ids
+    assert "history-session-2" in session_ids
+
+    first_session = next(
+        session for session in sessions if session["session_id"] == "history-session-1"
+    )
+    assert first_session["title"] == "Tôi muốn đặt xe từ VinUni đến Bạch Mai"
+    assert first_session["context"]["slots"]["pickup"] == "VinUni"
+    assert [message["role"] for message in first_session["messages"]] == ["user", "assistant"]
+    assert first_session["messages"][0]["text"] == "Tôi muốn đặt xe từ VinUni đến Bạch Mai"
 
 
 def test_conversation_voice_endpoint_transcribes_then_updates_context(monkeypatch, user_client) -> None:
@@ -215,6 +263,11 @@ def test_conversation_voice_endpoint_transcribes_then_updates_context(monkeypatc
         "audio_path": None,
         "mime_type": "audio/mpeg",
         "language": "vi",
+        "provider": "fake-tts",
+        "latency_ms": 7,
+        "audio_size_bytes": 10,
+        "audio_duration_sec": None,
+        "real_time_factor": None,
     }
 
 

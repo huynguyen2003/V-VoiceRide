@@ -1,0 +1,29 @@
+{
+  "run_id": "2026-06-28T14:59:22.514625+00:00",
+  "config": {
+    "llm_model": "gpt-4o-mini",
+    "mode": "text",
+    "stt_enabled": false,
+    "stt_provider": null,
+    "tts_enabled": false,
+    "tts_provider": null,
+    "tts_model_path": null,
+    "tts_config_path": null,
+    "vietmap_enabled": true,
+    "voice_dir": null
+  },
+  "metrics": {
+    "total": 20,
+    "measured": 18,
+    "skipped": 2,
+    "errors": 0,
+    "total_turns": 63,
+    "real_turns": 34,
+    "auto_turns": 29,
+    "module_success": {
+      "stt_success_rate": null,
+      "tts_success_rate": null,
+      "map_error_rate": 0.0
+    }
+  }
+}

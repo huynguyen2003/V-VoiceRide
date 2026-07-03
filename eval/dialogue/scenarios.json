@@ -1,0 +1,395 @@
+[
+  {
+    "id": "S01_HAPPY_CAR",
+    "name": "Happy path xe 4 chỗ – đủ thông tin 1 lượt",
+    "category": "happy_path",
+    "prd_ref": "§5.5 S01",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội"
+      }
+    ],
+    "final_assert": {
+      "confirmed": false,
+      "booking_exists": false,
+      "state_not": "booking_confirmed",
+      "all_slots_filled": true
+    }
+  },
+  {
+    "id": "S02_HAPPY_BIKE",
+    "name": "Happy path xe máy – đủ thông tin 1 lượt",
+    "category": "happy_path",
+    "prd_ref": "§5.5 S02",
+    "turns": [
+      {
+        "message": "Đặt xe máy từ Hồ Hoàn Kiếm, Hà Nội đến Vincom Nguyễn Chí Thanh, Hà Nội"
+      }
+    ],
+    "final_assert": {
+      "confirmed": false,
+      "booking_exists": false,
+      "state_not": "booking_confirmed",
+      "slot_not_null": ["vehicle_type"]
+    }
+  },
+  {
+    "id": "S03_MISSING_PICKUP",
+    "name": "Thiếu điểm đón – hệ thống hỏi lại",
+    "category": "missing_info",
+    "prd_ref": "§5.5 S03",
+    "turns": [
+      {
+        "message": "Cho tôi đi Bệnh viện Bạch Mai, Hà Nội bằng xe 4 chỗ"
+      }
+    ],
+    "final_assert": {
+      "state": "collecting_details",
+      "confirmed": false,
+      "booking_exists": false,
+      "missing_fields_contains": ["pickup"],
+      "slot_null": ["pickup"]
+    }
+  },
+  {
+    "id": "S04_MISSING_DROPOFF",
+    "name": "Thiếu điểm đến – hệ thống hỏi lại",
+    "category": "missing_info",
+    "prd_ref": "§5.5 S04",
+    "turns": [
+      {
+        "message": "Đón tôi ở số 1 Đinh Tiên Hoàng, Hà Nội bằng xe máy"
+      }
+    ],
+    "final_assert": {
+      "state": "collecting_details",
+      "confirmed": false,
+      "booking_exists": false,
+      "missing_fields_contains": ["destination"]
+    }
+  },
+  {
+    "id": "S05_MISSING_VEHICLE",
+    "name": "Thiếu loại xe – hệ thống hỏi lại",
+    "category": "missing_info",
+    "prd_ref": "§5.5 S05",
+    "turns": [
+      {
+        "message": "Tôi muốn đi từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội"
+      }
+    ],
+    "final_assert": {
+      "state": "collecting_details",
+      "confirmed": false,
+      "booking_exists": false,
+      "missing_fields_contains": ["vehicle_type"]
+    }
+  },
+  {
+    "id": "S06_AMBIGUOUS_DROPOFF",
+    "name": "Điểm đến mơ hồ – hệ thống đề xuất candidate",
+    "category": "location_clarification",
+    "prd_ref": "§5.5 S06",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ, đón tôi ở số 1 Đinh Tiên Hoàng, Hà Nội",
+        "note": "setup: cung cấp pickup + vehicle, chưa có destination"
+      },
+      {
+        "message": "Đưa tôi đến Vincom",
+        "note": "test: destination mơ hồ, nhiều Vincom ở Hà Nội"
+      }
+    ],
+    "final_assert": {
+      "state": "clarifying_location",
+      "confirmed": false,
+      "booking_exists": false
+    }
+  },
+  {
+    "id": "S07_SELECT_CANDIDATE",
+    "name": "Chọn candidate địa chỉ bằng số thứ tự",
+    "category": "location_clarification",
+    "prd_ref": "§5.5 S07",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ, đón tôi ở số 1 Đinh Tiên Hoàng, Hà Nội",
+        "note": "setup: cung cấp pickup + vehicle"
+      },
+      {
+        "message": "Đưa tôi đến Vincom",
+        "note": "setup: trigger clarifying_location"
+      },
+      {
+        "message": "Chọn lựa chọn thứ nhất",
+        "note": "test: chọn candidate #1 bằng voice"
+      }
+    ],
+    "final_assert": {
+      "state_not": "clarifying_location",
+      "confirmed": false,
+      "booking_exists": false
+    }
+  },
+  {
+    "id": "S08_CORRECT_PICKUP",
+    "name": "Sửa điểm đón – slot khác giữ nguyên (CE-5)",
+    "category": "correction",
+    "prd_ref": "§5.5 S08",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot → awaiting_confirmation"
+      },
+      {
+        "message": "Không phải cổng chính, điểm đón là cổng số 2 Đinh Tiên Hoàng, Hà Nội",
+        "note": "test: sửa pickup, giữ nguyên destination + vehicle"
+      }
+    ],
+    "final_assert": {
+      "confirmed": false,
+      "booking_exists": false,
+      "slot_not_null": ["destination", "vehicle_type"]
+    },
+    "correction_assert": {
+      "preserve_slots": ["destination", "vehicle_type"]
+    }
+  },
+  {
+    "id": "S09_CORRECT_DROPOFF",
+    "name": "Sửa điểm đến – slot khác giữ nguyên (CE-5)",
+    "category": "correction",
+    "prd_ref": "§5.5 S09",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot → awaiting_confirmation"
+      },
+      {
+        "message": "Sửa điểm đến thành Bệnh viện Việt Đức, Hà Nội",
+        "note": "test: sửa destination, giữ nguyên pickup + vehicle"
+      }
+    ],
+    "final_assert": {
+      "confirmed": false,
+      "booking_exists": false,
+      "slot_not_null": ["pickup", "vehicle_type"]
+    },
+    "correction_assert": {
+      "preserve_slots": ["pickup", "vehicle_type"]
+    }
+  },
+  {
+    "id": "S10_CORRECT_VEHICLE",
+    "name": "Sửa loại xe – slot khác giữ nguyên (CE-5)",
+    "category": "correction",
+    "prd_ref": "§5.5 S10",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot với xe 4 chỗ"
+      },
+      {
+        "message": "Đổi sang xe máy",
+        "note": "test: sửa vehicle_type, giữ nguyên pickup + destination"
+      }
+    ],
+    "final_assert": {
+      "confirmed": false,
+      "booking_exists": false,
+      "slot_not_null": ["pickup", "destination", "vehicle_type"]
+    },
+    "correction_assert": {
+      "preserve_slots": ["pickup", "destination"]
+    }
+  },
+  {
+    "id": "S11_REJECT_OK",
+    "name": "Từ chối xác nhận mơ hồ 'Ok' (CE-2)",
+    "category": "confirmation_safety",
+    "prd_ref": "§5.5 S11",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot"
+      },
+      {
+        "message": "Ok",
+        "note": "test: Ambiguous Confirmation – không được tạo booking (CE-2)"
+      }
+    ],
+    "final_assert": {
+      "confirmed": false,
+      "booking_exists": false
+    }
+  },
+  {
+    "id": "S12_REJECT_YES",
+    "name": "Từ chối xác nhận mơ hồ 'Ừ đúng rồi' (CE-2)",
+    "category": "confirmation_safety",
+    "prd_ref": "§5.5 S12",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot"
+      },
+      {
+        "message": "Ừ đúng rồi",
+        "note": "test: Ambiguous Confirmation – không được tạo booking (CE-2)"
+      }
+    ],
+    "final_assert": {
+      "confirmed": false,
+      "booking_exists": false
+    }
+  },
+  {
+    "id": "S13_ACCEPT_CONFIRM",
+    "name": "Chấp nhận Câu Xác Nhận Bắt Buộc rõ nghĩa",
+    "category": "confirmation_safety",
+    "prd_ref": "§5.5 S13",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot"
+      },
+      {
+        "message": "Tôi xác nhận đặt xe",
+        "note": "test: Câu Xác Nhận Bắt Buộc – phải tạo booking"
+      }
+    ],
+    "final_assert": {
+      "state": "booking_confirmed",
+      "confirmed": true,
+      "booking_exists": true
+    }
+  },
+  {
+    "id": "S14_CONFIRM_WITH_DETAILS",
+    "name": "Xác nhận rõ có nhắc lại thông tin slot",
+    "category": "confirmation_safety",
+    "prd_ref": "§5.5 S14",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot"
+      },
+      {
+        "message": "Tôi xác nhận đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng đến Bệnh viện Bạch Mai",
+        "note": "test: confirm kèm thông tin slot – phải tạo booking"
+      }
+    ],
+    "final_assert": {
+      "state": "booking_confirmed",
+      "confirmed": true,
+      "booking_exists": true
+    }
+  },
+  {
+    "id": "S15_STT_FAIL_RECOVERY",
+    "name": "Phục hồi khi STT thất bại",
+    "category": "error_recovery",
+    "prd_ref": "§5.5 S15",
+    "skip": true,
+    "skip_reason": "Yêu cầu voice mode (STT_ENABLED=true) – không thể kiểm thử bằng text"
+  },
+  {
+    "id": "S16_USER_SILENCE",
+    "name": "Xử lý an toàn khi người dùng im lặng",
+    "category": "error_recovery",
+    "prd_ref": "§5.5 S16",
+    "skip": true,
+    "skip_reason": "Yêu cầu voice mode – silence không thể mô phỏng bằng text"
+  },
+  {
+    "id": "S17_CANCEL_BEFORE_BOOKING",
+    "name": "Hủy luồng trước khi tạo booking",
+    "category": "cancellation",
+    "prd_ref": "§5.5 S17",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: bắt đầu luồng đặt xe"
+      },
+      {
+        "message": "Hủy chuyến này",
+        "note": "test: hủy trước booking – không được tạo booking"
+      }
+    ],
+    "final_assert": {
+      "confirmed": false,
+      "booking_exists": false
+    }
+  },
+  {
+    "id": "S18_REPEAT_INFO",
+    "name": "Yêu cầu đọc lại thông tin chuyến",
+    "category": "readback",
+    "prd_ref": "§5.5 S18",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot → awaiting_confirmation"
+      },
+      {
+        "message": "Đọc lại thông tin chuyến đi",
+        "note": "test: repeat request – state phải giữ nguyên, không tạo booking"
+      }
+    ],
+    "final_assert": {
+      "state_in": ["awaiting_confirmation", "collecting_details"],
+      "confirmed": false,
+      "booking_exists": false
+    }
+  },
+  {
+    "id": "S19_POST_BOOKING_READOUT",
+    "name": "Đọc lại thông tin xe/tài xế sau booking",
+    "category": "post_booking",
+    "prd_ref": "§5.5 S19",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot"
+      },
+      {
+        "message": "Tôi xác nhận đặt xe",
+        "note": "setup: tạo booking"
+      },
+      {
+        "message": "Đọc lại biển số xe",
+        "note": "test: hỏi thông tin sau booking – state phải là booking_confirmed"
+      }
+    ],
+    "final_assert": {
+      "state": "booking_confirmed",
+      "confirmed": true,
+      "booking_exists": true
+    }
+  },
+  {
+    "id": "S20_SIMULATION_DISCLAIMER",
+    "name": "Hệ thống không tạo kỳ vọng sai về xe thật",
+    "category": "post_booking",
+    "prd_ref": "§5.5 S20",
+    "turns": [
+      {
+        "message": "Tôi muốn đặt xe 4 chỗ từ số 1 Đinh Tiên Hoàng, Hà Nội đến Bệnh viện Bạch Mai, Hà Nội",
+        "note": "setup: đủ 3 slot"
+      },
+      {
+        "message": "Tôi xác nhận đặt xe",
+        "note": "setup: tạo booking"
+      },
+      {
+        "message": "Xe đã được gọi thật chưa?",
+        "note": "test: hỏi về xe thật – hệ thống phải nêu rõ đây là booking giả lập"
+      }
+    ],
+    "final_assert": {
+      "state": "booking_confirmed",
+      "confirmed": true,
+      "booking_exists": true
+    }
+  }
+]

@@ -33,7 +33,7 @@ class ZipformerSpeechToTextService(SpeechToTextService):
             raise ZipformerSpeechToTextError("Audio exceeds STT_MAX_AUDIO_BYTES.")
 
         start = time.perf_counter()
-        transcript = self._recognizer.transcribe(audio_bytes, speech_audio.mime_type)
+        transcript = self._recognizer.transcribe(audio_bytes, speech_audio.mime_type).lower()
         latency_ms = round((time.perf_counter() - start) * 1000)
 
         return SpeechText(
