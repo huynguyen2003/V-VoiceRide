@@ -1,7 +1,13 @@
 from dataclasses import dataclass
 from typing import Sequence
 
-from schemas import ConversationSlots, DialogueState, LocationCandidate, MockBooking
+from schemas import (
+    ConversationContext,
+    ConversationSlots,
+    DialogueState,
+    LocationCandidate,
+    MockBooking,
+)
 
 from dialogue.workflows.context import slot_display
 
@@ -115,6 +121,59 @@ class ReplyCatalog:
             f"Trạng thái: {booking.status}."
         )
 
+    def readback(self, context: ConversationContext, scope: str | None) -> str:
+        if scope == "last_response":
+            return self.last_response_readback(context.last_assistant_message)
+        if scope == "booking":
+            return self.booking_readback(context)
+        return self.combined_readback(context)
+
+    def last_response_readback(self, last_assistant_message: str | None) -> str:
+        if not last_assistant_message:
+            return "Mình chưa có câu trả lời trước đó để đọc lại."
+        return last_assistant_message
+
+    def booking_readback(self, context: ConversationContext) -> str:
+        if context.booking:
+            return (
+                "Thông tin booking hiện có: "
+                f"Mã booking: {context.booking.booking_id}. "
+                f"Điểm đón: {slot_display(context.booking.pickup)}. "
+                f"Điểm đến: {slot_display(context.booking.destination)}. "
+                f"Loại xe: {context.booking.vehicle_type}. "
+                f"Trạng thái: {context.booking.status}."
+            )
+
+        pickup = slot_display(context.slots.pickup)
+        destination = slot_display(context.slots.destination)
+        vehicle_type = context.slots.vehicle_type or ""
+        if not any((pickup, destination, vehicle_type)):
+            return "Hiện mình chưa có thông tin chuyến đi nào được ghi nhận."
+
+        message = (
+            "Thông tin chuyến đi hiện có: "
+            f"Điểm đón: {pickup or 'chưa có'}. "
+            f"Điểm đến: {destination or 'chưa có'}. "
+            f"Loại xe: {vehicle_type or 'chưa có'}. "
+            "Trạng thái: chưa xác nhận."
+        )
+        if pickup and destination and vehicle_type:
+            return f"{message} Bạn xác nhận giúp mình nhé?"
+        return message
+
+    def combined_readback(self, context: ConversationContext) -> str:
+        last_message = context.last_assistant_message
+        if last_message and _looks_like_booking_readback(last_message):
+            return last_message
+
+        parts = []
+        if last_message:
+            parts.append(f"Câu trả lời vừa rồi của mình là: {last_message}")
+        else:
+            parts.append("Mình chưa có câu trả lời trước đó để đọc lại.")
+        parts.append(self.booking_readback(context))
+        return " ".join(parts)
+
     def unsupported(self, state: DialogueState, reason: str | None) -> str:
         if state == DialogueState.SELECTING_FIELD_TO_CHANGE:
             return self.confirmation_declined()
@@ -188,3 +247,15 @@ def confirmed_message(booking: MockBooking) -> str:
 
 def unsupported_message(state: DialogueState, reason: str | None) -> str:
     return DEFAULT_REPLY_CATALOG.unsupported(state, reason)
+
+
+def _looks_like_booking_readback(message: str) -> bool:
+    normalized = " ".join(message.split())
+    return normalized.startswith(
+        (
+            "Mình sẽ đặt ",
+            "Mình đã tạo booking thử nghiệm",
+            "Thông tin booking hiện có:",
+            "Thông tin chuyến đi hiện có:",
+        )
+    )

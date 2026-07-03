@@ -10,6 +10,7 @@ from .models import (
     ChangeBookingFieldAction,
     ConfirmBookingAction,
     DialogueAction,
+    ReadbackAction,
     RefineLocationAction,
     RejectConfirmationAction,
     SelectLocationAction,
@@ -58,6 +59,12 @@ class DialogueActionExecutor:
             return self._confirmation_workflow.confirm(context)
         if isinstance(action, RejectConfirmationAction):
             return self._confirmation_workflow.reject(context)
+        if isinstance(action, ReadbackAction):
+            return DialogueExecutionResult(
+                context=context,
+                outcome="readback",
+                reason=action.scope,
+            )
         if isinstance(action, StartBookingAction):
             return DialogueExecutionResult(context=context)
         if isinstance(action, UnsupportedAction):

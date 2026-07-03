@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 BookingField = Literal["pickup", "destination", "vehicle_type"]
 LocationKind = Literal["specific", "personal_reference"]
+ReadbackScope = Literal["last_response", "booking", "both"]
 
 
 class DialogueActionModel(BaseModel):
@@ -70,6 +71,11 @@ class RejectConfirmationAction(DialogueActionModel):
     action: Literal["reject_confirmation"] = "reject_confirmation"
 
 
+class ReadbackAction(DialogueActionModel):
+    action: Literal["readback"] = "readback"
+    scope: ReadbackScope
+
+
 class UnsupportedAction(DialogueActionModel):
     action: Literal["unsupported"] = "unsupported"
     reason: str = "unclear_request"
@@ -90,6 +96,7 @@ DialogueAction: TypeAlias = Annotated[
         | ChangeBookingFieldAction
         | ConfirmBookingAction
         | RejectConfirmationAction
+        | ReadbackAction
         | StartBookingAction
         | UnsupportedAction
     ),

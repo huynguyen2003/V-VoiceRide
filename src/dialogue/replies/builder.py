@@ -1,4 +1,4 @@
-from schemas import ConversationReply, DialogueState
+from schemas import ConversationContext, ConversationReply, DialogueState
 
 from dialogue.workflows.context import get_missing_booking_fields
 from dialogue.workflows.result import DialogueExecutionResult
@@ -13,6 +13,18 @@ class DialogueReplyBuilder:
     def build(self, result: DialogueExecutionResult) -> ConversationReply:
         context = result.context
         missing_fields = get_missing_booking_fields(context)
+
+        if result.outcome == "readback":
+            self._refresh_confirmation_readback(result)
+            return self._reply(
+                result,
+                self._catalog.readback(context, result.reason),
+                "readback",
+                missing_fields,
+                ready_for_confirmation=_is_ready_for_confirmation(context),
+                confirmed=False,
+                remember=False,
+            )
 
         if result.message:
             return self._reply(
@@ -84,9 +96,11 @@ class DialogueReplyBuilder:
         audio_key: str | None = None,
         ready_for_confirmation: bool = False,
         confirmed: bool = False,
+        remember: bool = True,
     ) -> ConversationReply:
         context = result.context
-        context.last_assistant_message = message
+        if remember:
+            context.last_assistant_message = message
         return ConversationReply(
             session_id=context.session_id,
             assistant_message=message,
@@ -98,3 +112,23 @@ class DialogueReplyBuilder:
             ready_for_confirmation=ready_for_confirmation,
             confirmed=confirmed,
         )
+
+    @staticmethod
+    def _refresh_confirmation_readback(result: DialogueExecutionResult) -> None:
+        context = result.context
+        if result.reason == "last_response":
+            return
+        if context.confirmed or context.booking:
+            return
+        if get_missing_booking_fields(context):
+            return
+        context.state = DialogueState.AWAITING_CONFIRMATION
+        context.confirmation_revision = context.draft_revision
+
+
+def _is_ready_for_confirmation(context: ConversationContext) -> bool:
+    return (
+        context.state == DialogueState.AWAITING_CONFIRMATION
+        and not get_missing_booking_fields(context)
+        and not context.confirmed
+    )

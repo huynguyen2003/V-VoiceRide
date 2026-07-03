@@ -8,15 +8,20 @@ _UPDATE_ACTIONS = {
     "update_destination",
     "update_vehicle_type",
 }
+_READBACK_ACTION = {"readback"}
 
 ALLOWED_ACTIONS: dict[DialogueState, set[str]] = {
-    DialogueState.COLLECTING_DETAILS: _UPDATE_ACTIONS | {"start_booking", "unsupported"},
+    DialogueState.COLLECTING_DETAILS: _UPDATE_ACTIONS
+    | _READBACK_ACTION
+    | {"start_booking", "unsupported"},
     DialogueState.CLARIFYING_LOCATION: {
         "select_location",
         "refine_location",
+        "readback",
         "unsupported",
     },
     DialogueState.AWAITING_CONFIRMATION: _UPDATE_ACTIONS
+    | _READBACK_ACTION
     | {
         "confirm_booking",
         "reject_confirmation",
@@ -24,11 +29,13 @@ ALLOWED_ACTIONS: dict[DialogueState, set[str]] = {
         "unsupported",
     },
     DialogueState.SELECTING_FIELD_TO_CHANGE: _UPDATE_ACTIONS
+    | _READBACK_ACTION
     | {
         "change_booking_field",
         "unsupported",
     },
     DialogueState.BOOKING_CONFIRMED: _UPDATE_ACTIONS
+    | _READBACK_ACTION
     | {
         "confirm_booking",
         "change_booking_field",

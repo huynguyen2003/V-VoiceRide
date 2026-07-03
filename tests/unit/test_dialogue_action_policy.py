@@ -1,6 +1,7 @@
 from dialogue.actions import (
     ConfirmBookingAction,
     DialogueActionPolicy,
+    ReadbackAction,
     SelectLocationAction,
     UnsupportedAction,
 )
@@ -51,3 +52,12 @@ def test_policy_rejects_greeting_while_clarifying_location() -> None:
         UnsupportedAction(reason="greeting"),
         context,
     )
+
+
+def test_policy_allows_readback_in_all_dialogue_states() -> None:
+    policy = DialogueActionPolicy()
+
+    for state in DialogueState:
+        context = ConversationContext(session_id="session-1", state=state)
+
+        assert policy.is_allowed(ReadbackAction(scope="both"), context)

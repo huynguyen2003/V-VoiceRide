@@ -4,6 +4,7 @@ from dialogue import (
     ConfirmBookingAction,
     LLMDialogueActionSelector,
     LocationInput,
+    ReadbackAction,
     SelectLocationAction,
     StartBookingAction,
     UpdateDestinationAction,
@@ -328,3 +329,17 @@ def test_selector_maps_location_number_from_llm() -> None:
     assert isinstance(action, SelectLocationAction)
     assert action.candidate_number == 2
     assert provider.user_payload["user_message"] == "2"
+
+
+def test_selector_maps_readback_scope_from_llm() -> None:
+    provider = FakeLLMProvider({"result": {"action": "readback", "scope": "both"}})
+    selector = LLMDialogueActionSelector(provider)
+    context = ConversationContext(
+        session_id="session-1",
+        last_assistant_message="Bạn muốn đi đến đâu ạ?",
+    )
+
+    action = selector.select(ConversationTurn("session-1", "đọc lại giúp tôi", context), context)
+
+    assert isinstance(action, ReadbackAction)
+    assert action.scope == "both"

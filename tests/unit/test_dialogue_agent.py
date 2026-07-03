@@ -2,6 +2,7 @@ from dialogue import (
     BookingDialogueAgent,
     ChangeBookingFieldAction,
     ConfirmBookingAction,
+    ReadbackAction,
     RefineLocationAction,
     RejectConfirmationAction,
     SelectLocationAction,
@@ -371,6 +372,134 @@ def test_agent_asks_for_confirmation_when_form_is_complete() -> None:
     assert reply.confirmed is False
     assert reply.context.booking is None
     assert reply.reply_type == "confirm_booking_details"
+
+
+def test_agent_repeats_last_response_without_overwriting_last_message() -> None:
+    last_message = "Bạn muốn đi đến đâu ạ?"
+    agent = BookingDialogueAgent(
+        FakeActionSelector(ReadbackAction(scope="last_response"))
+    )
+    context = ConversationContext(
+        session_id="session-1",
+        last_assistant_message=last_message,
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="nhắc lại câu vừa rồi",
+            context=context,
+        )
+    )
+
+    assert reply.reply_type == "readback"
+    assert reply.assistant_message == last_message
+    assert reply.tts_text == last_message
+    assert reply.context.last_assistant_message == last_message
+
+
+def test_agent_reads_back_both_for_ambiguous_request_and_keeps_confirmation_valid() -> None:
+    last_message = "Bạn kiểm tra lại thông tin giúp mình nhé."
+    agent = BookingDialogueAgent(FakeActionSelector(ReadbackAction(scope="both")))
+    context = ConversationContext(
+        session_id="session-1",
+        slots=ConversationSlots(
+            pickup="VinUni",
+            destination="Bệnh viện Bạch Mai",
+            vehicle_type="xe máy",
+        ),
+        last_assistant_message=last_message,
+        draft_revision=2,
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="đọc lại giúp tôi",
+            context=context,
+        )
+    )
+
+    assert reply.reply_type == "readback"
+    assert "Câu trả lời vừa rồi của mình là" in reply.assistant_message
+    assert last_message in reply.assistant_message
+    assert "Thông tin chuyến đi hiện có" in reply.assistant_message
+    assert "VinUni" in reply.assistant_message
+    assert "Bệnh viện Bạch Mai" in reply.assistant_message
+    assert reply.ready_for_confirmation is True
+    assert reply.context.state == DialogueState.AWAITING_CONFIRMATION
+    assert reply.context.confirmation_revision == 2
+    assert reply.context.booking is None
+    assert reply.context.last_assistant_message == last_message
+
+
+def test_agent_does_not_duplicate_booking_summary_when_last_message_is_confirmation() -> None:
+    last_message = "Mình sẽ đặt xe máy từ VinUni đến Bệnh viện Bạch Mai. Bạn xác nhận giúp mình nhé?"
+    agent = BookingDialogueAgent(FakeActionSelector(ReadbackAction(scope="both")))
+    context = ConversationContext(
+        session_id="session-1",
+        state=DialogueState.AWAITING_CONFIRMATION,
+        slots=ConversationSlots(
+            pickup="VinUni",
+            destination="Bệnh viện Bạch Mai",
+            vehicle_type="xe máy",
+        ),
+        last_assistant_message=last_message,
+        draft_revision=1,
+        confirmation_revision=1,
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="đọc lại giúp tôi",
+            context=context,
+        )
+    )
+
+    assert reply.reply_type == "readback"
+    assert reply.assistant_message == last_message
+    assert reply.ready_for_confirmation is True
+    assert reply.context.confirmation_revision == 1
+
+
+def test_agent_reads_back_confirmed_booking_from_context() -> None:
+    booking = MockBooking(
+        booking_id="BK-12345678",
+        pickup="VinUni",
+        destination="Bệnh viện Bạch Mai",
+        vehicle_type="xe máy",
+    )
+    agent = BookingDialogueAgent(FakeActionSelector(ReadbackAction(scope="booking")))
+    context = ConversationContext(
+        session_id="session-1",
+        state=DialogueState.BOOKING_CONFIRMED,
+        slots=ConversationSlots(
+            pickup=booking.pickup,
+            destination=booking.destination,
+            vehicle_type=booking.vehicle_type,
+        ),
+        confirmed=True,
+        booking=booking,
+        last_assistant_message="Mình đã tạo booking thử nghiệm cho bạn.",
+    )
+
+    reply = agent.run(
+        ConversationTurn(
+            session_id="session-1",
+            message="đọc lại booking",
+            context=context,
+        )
+    )
+
+    assert reply.reply_type == "readback"
+    assert reply.confirmed is False
+    assert reply.context.confirmed is True
+    assert "Thông tin booking hiện có" in reply.assistant_message
+    assert "Mã booking: BK-12345678" in reply.assistant_message
+    assert "VinUni" in reply.assistant_message
+    assert "Bệnh viện Bạch Mai" in reply.assistant_message
+    assert reply.context.booking == booking
 
 
 def test_agent_asks_user_to_choose_ambiguous_pickup_and_defers_destination() -> None:

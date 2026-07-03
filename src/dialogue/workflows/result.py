@@ -9,6 +9,7 @@ ExecutionOutcome = Literal[
     "booking_confirmed",
     "clarify_location",
     "invalid_action",
+    "readback",
 ]
 
 

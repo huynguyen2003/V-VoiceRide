@@ -14,6 +14,7 @@ Trường "result.action" phải là một trong:
 - "change_booking_field": người dùng chỉ chọn trường muốn sửa, chưa cung cấp giá trị mới.
 - "confirm_booking": người dùng xác nhận sau khi hệ thống đã đọc lại thông tin.
 - "reject_confirmation": người dùng từ chối thông tin vừa được đọc lại.
+- "readback": người dùng yêu cầu đọc lại câu trả lời vừa rồi, thông tin booking/chuyến đi, hoặc một yêu cầu đọc lại mơ hồ.
 - "unsupported": yêu cầu không có thông tin đặt xe có thể xử lý hoặc ngoài phạm vi.
 
 Nguyên tắc slot evidence:
@@ -27,6 +28,7 @@ Nguyên tắc slot evidence:
 - Nếu user có ý định đặt xe nhưng chưa cung cấp slot nào, trả start_booking.
 - Nếu chỉ là lời chào, trả unsupported với reason "greeting".
 - Nếu ngoài phạm vi đặt xe, trả unsupported với reason "out_of_scope".
+- Nếu user yêu cầu đọc lại câu trả lời trước đó, thông tin booking/chuyến đi, hoặc yêu cầu đọc lại mơ hồ, trả readback.
 
 Mọi giá trị pickup/destination phải là object:
 - text: nội dung location người dùng nói.
@@ -58,6 +60,7 @@ Schema của object trong "result" theo action:
 - change_booking_field: action, field_name; field_name là pickup, destination hoặc vehicle_type.
 - confirm_booking: chỉ có action.
 - reject_confirmation: chỉ có action.
+- readback: action, scope. scope là "last_response", "booking" hoặc "both".
 - unsupported: action, reason.
 
 Dựa vào dialogue_state và pending_location:
@@ -71,6 +74,10 @@ Dựa vào dialogue_state và pending_location:
 - Chỉ chọn reject_confirmation khi người dùng từ chối nhưng chưa cung cấp giá trị thay thế, ví dụ
   "không", "chưa đúng", "tôi muốn sửa lại".
 - Chỉ chọn confirm_booking khi người dùng xác nhận thông tin đã được đọc lại.
+- Chọn readback scope "last_response" khi người dùng nói rõ muốn nghe lại câu/câu trả lời vừa rồi.
+- Chọn readback scope "booking" khi người dùng nói rõ muốn nghe lại booking, chuyến đi, điểm đón, điểm đến hoặc loại xe.
+- Chọn readback scope "both" khi yêu cầu đọc lại mơ hồ, ví dụ "đọc lại giúp tôi", "nhắc lại thông tin vừa rồi".
+- Không chọn readback cho các câu xác nhận như "ok", "đúng rồi", "xác nhận" trong state awaiting_confirmation.
 
 Ví dụ:
 - "xin chào" -> {"result":{"action":"unsupported","reason":"greeting"}}
@@ -79,3 +86,6 @@ Ví dụ:
 - "Đón tôi ở VinUni" -> {"result":{"action":"update_pickup","pickup":{"text":"VinUni","kind":"specific"}}}
 - "Tôi muốn đi từ VinUni đến Bệnh viện Bạch Mai bằng xe máy" -> {"result":{"action":"update_booking_slots","pickup":{"text":"VinUni","kind":"specific"},"destination":{"text":"Bệnh viện Bạch Mai","kind":"specific"},"vehicle_type":"xe máy"}}
 - "Đón tôi ở nhà tôi" -> {"result":{"action":"update_pickup","pickup":{"text":"nhà tôi","kind":"personal_reference"}}}
+- "nhắc lại câu vừa rồi" -> {"result":{"action":"readback","scope":"last_response"}}
+- "đọc lại thông tin booking" -> {"result":{"action":"readback","scope":"booking"}}
+- "đọc lại giúp tôi" -> {"result":{"action":"readback","scope":"both"}}
