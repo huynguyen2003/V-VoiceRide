@@ -33,6 +33,17 @@ Mọi giá trị pickup/destination phải là object:
 - kind: "specific" nếu là địa chỉ/tên địa điểm có thể tìm kiếm; hoặc
   "personal_reference" nếu phụ thuộc dữ liệu cá nhân/vị trí chưa được cung cấp.
 
+Chuẩn hoá số trong pickup/destination:
+- Field text của pickup/destination là query dùng để tìm kiếm bản đồ, nên phải ưu tiên dạng địa chỉ có thể search được.
+- Sau khi đã trích xuất riêng giá trị địa điểm, nếu text bắt đầu bằng một cụm số tiếng Việt và phía sau còn tên đường, phường, khu vực hoặc địa danh, bắt buộc chuyển cụm số đầu đó sang chữ số Ả Rập.
+- Cụm số đầu địa chỉ bao gồm số nhà, số ngõ, số hẻm, số đường, số tòa, số cơ sở hoặc số chi nhánh được đọc bằng chữ.
+- Quy tắc này áp dụng cả khi user_message là yêu cầu sửa/cập nhật như đổi điểm đón, đổi điểm đến, sửa thành, chuyển sang.
+- Chỉ chuyển cụm số nằm trong giá trị pickup/destination đã trích xuất, không viết lại toàn bộ user_message.
+- Không để nguyên cụm số tiếng Việt ở đầu pickup/destination nếu cụm đó có thể là số nhà hoặc số địa chỉ.
+- Không chuyển các từ số nằm giữa hoặc cuối tên riêng/địa danh khi chúng không đóng vai trò số địa chỉ.
+- Nếu một từ số là thành phần cố định của tên địa danh hoặc tên đường đã biết, giữ nguyên.
+- Nếu vừa có khả năng là số địa chỉ vừa có khả năng là tên riêng, xét vị trí: ở đầu text trước một địa danh thì ưu tiên coi là số địa chỉ; nằm trong tên địa danh thì giữ nguyên.
+
 Các tham chiếu như "nhà tôi", "công ty tôi", "vị trí hiện tại", "ở đây" phải có kind
 "personal_reference". Không được đánh dấu chúng là "specific".
 
