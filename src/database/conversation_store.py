@@ -57,6 +57,7 @@ class ConversationStore:
     def list_sessions(self, user_id: int) -> list[ConversationSession]:
         started_at = perf_counter()
         sessions = list(
+        return list(
             self._db.scalars(
                 select(ConversationSession)
                 .where(ConversationSession.user_id == user_id)
@@ -86,6 +87,12 @@ class ConversationStore:
             )
             return []
         turns = list(
+
+    def list_turns(self, user_id: int, client_session_id: str) -> list[ConversationTurn]:
+        session = self._get_conversation_session(user_id, client_session_id)
+        if session is None:
+            return []
+        return list(
             self._db.scalars(
                 select(ConversationTurn)
                 .where(
