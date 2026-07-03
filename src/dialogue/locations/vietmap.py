@@ -20,6 +20,8 @@ class VietmapLocationResolver:
     search_url: str | None = None
     display_type: str | None = None
     focus: str | None = None
+    city_id: str | None = None
+    admin_new: str | None = None
     timeout_seconds: float | None = None
 
     def search(self, text: str) -> list[LocationCandidate]:
@@ -40,6 +42,12 @@ class VietmapLocationResolver:
         focus = self.focus or os.getenv("VIETMAP_FOCUS")
         if focus:
             params["focus"] = focus
+        city_id = self.city_id or os.getenv("VIETMAP_CITY_ID")
+        if city_id:
+            params["cityId"] = city_id
+        admin_new = self.admin_new or os.getenv("VIETMAP_ADMIN_NEW")
+        if admin_new:
+            params["admin_new"] = admin_new
 
         base_url = self.search_url or os.getenv(
             "VIETMAP_SEARCH_URL",
