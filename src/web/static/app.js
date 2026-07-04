@@ -42,6 +42,7 @@ function setTextMode(open) {
   if (open) {
     chatInput.focus();
   }
+  scrollChatToLatest();
 }
 
 async function ensureUserSession() {
@@ -253,6 +254,7 @@ function selectConversation(sessionId) {
   session.messages.forEach((message) => {
     appendChatMessage(message.role, message.text);
   });
+  scrollChatToLatest();
   renderContext(conversationContext);
   conversationSelect.value = session.session_id;
   setStatus("Đã mở đoạn chat cũ. Tin nhắn tiếp theo sẽ tiếp tục đoạn chat này.");
@@ -423,9 +425,9 @@ function appendChatMessage(role, text) {
 
 function scrollChatToLatest() {
   requestAnimationFrame(() => {
-    chatLog.scrollTo({
-      top: chatLog.scrollHeight,
-      behavior: "smooth",
+    chatLog.scrollTop = chatLog.scrollHeight;
+    requestAnimationFrame(() => {
+      chatLog.scrollTop = chatLog.scrollHeight;
     });
   });
 }
