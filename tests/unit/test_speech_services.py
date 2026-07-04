@@ -197,6 +197,46 @@ def test_zipformer_uses_current_local_model_file_names(tmp_path) -> None:
     }
 
 
+def test_zipformer_provider_defaults_to_cpu(monkeypatch, tmp_path) -> None:
+    monkeypatch.delenv("STT_ZIPFORMER_PROVIDER", raising=False)
+
+    config = load_zipformer_config(model_dir=str(tmp_path))
+
+    assert config.provider == "cpu"
+
+
+def test_zipformer_provider_can_use_cuda(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("STT_ZIPFORMER_PROVIDER", "cuda")
+
+    config = load_zipformer_config(model_dir=str(tmp_path))
+
+    assert config.provider == "cuda"
+
+
+def test_zipformer_passes_provider_to_sherpa(monkeypatch, tmp_path) -> None:
+    for filename in ["encoder.int8.onnx", "decoder.onnx", "joiner.int8.onnx", "tokens.txt"]:
+        (tmp_path / filename).write_text("fake", encoding="utf-8")
+
+    captured_kwargs = {}
+
+    class FakeOfflineRecognizer:
+        @staticmethod
+        def from_transducer(**kwargs):
+            captured_kwargs.update(kwargs)
+            return object()
+
+    fake_sherpa = types.ModuleType("sherpa_onnx")
+    fake_sherpa.OfflineRecognizer = FakeOfflineRecognizer
+    monkeypatch.setitem(sys.modules, "sherpa_onnx", fake_sherpa)
+
+    recognizer = ZipformerRecognizer(
+        load_zipformer_config(model_dir=str(tmp_path), provider="cuda")
+    )
+
+    assert recognizer._get_recognizer() is not None
+    assert captured_kwargs["provider"] == "cuda"
+
+
 def test_zipformer_normalizes_transcript_to_lowercase(tmp_path) -> None:
     class FakeRecognizer:
         def transcribe(self, audio_bytes: bytes, mime_type: str) -> str:

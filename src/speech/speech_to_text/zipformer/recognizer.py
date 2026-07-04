@@ -63,7 +63,7 @@ class ZipformerRecognizer:
             sample_rate=16000,
             feature_dim=80,
             decoding_method="greedy_search",
-            provider="cpu",
+            provider=self._config.provider,
         )
         return self._recognizer
 
