@@ -10,9 +10,11 @@ from .models import (
     ChangeBookingFieldAction,
     ConfirmBookingAction,
     DialogueAction,
+    ReadbackAction,
     RefineLocationAction,
     RejectConfirmationAction,
     SelectLocationAction,
+    StartBookingAction,
     UnsupportedAction,
     UpdateBookingSlotsAction,
     UpdateDestinationAction,
@@ -57,16 +59,22 @@ class DialogueActionExecutor:
             return self._confirmation_workflow.confirm(context)
         if isinstance(action, RejectConfirmationAction):
             return self._confirmation_workflow.reject(context)
+        if isinstance(action, ReadbackAction):
+            return DialogueExecutionResult(
+                context=context,
+                outcome="readback",
+                reason=action.scope,
+            )
+        if isinstance(action, StartBookingAction):
+            return DialogueExecutionResult(context=context)
         if isinstance(action, UnsupportedAction):
-            message = None
-            if action.reason == "location_detail_required":
-                message = (
-                    "Bạn vui lòng cung cấp địa chỉ cụ thể thay cho vị trí cá nhân "
-                    "như nhà, công ty hoặc vị trí hiện tại."
-                )
             return DialogueExecutionResult(
                 context=context,
                 outcome="invalid_action",
-                message=message,
+                reason=action.reason,
             )
-        return DialogueExecutionResult(context=context, outcome="invalid_action")
+        return DialogueExecutionResult(
+            context=context,
+            outcome="invalid_action",
+            reason="unknown_action",
+        )

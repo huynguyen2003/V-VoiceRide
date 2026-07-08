@@ -4,7 +4,9 @@ from dialogue import (
     ConfirmBookingAction,
     LLMDialogueActionSelector,
     LocationInput,
+    ReadbackAction,
     SelectLocationAction,
+    StartBookingAction,
     UpdateDestinationAction,
     UpdatePickupAction,
     UpdateVehicleTypeAction,
@@ -278,3 +280,66 @@ def test_selector_classifies_personal_location_reference() -> None:
 
     assert isinstance(action, UpdatePickupAction)
     assert action.pickup.kind == "personal_reference"
+
+
+def test_selector_maps_greeting_reason_from_llm() -> None:
+    provider = FakeLLMProvider({"result": {"action": "unsupported", "reason": "greeting"}})
+    selector = LLMDialogueActionSelector(provider)
+    context = ConversationContext(session_id="session-1")
+
+    action = selector.select(ConversationTurn("session-1", "xin chào", context), context)
+
+    assert isinstance(action, UnsupportedAction)
+    assert action.reason == "greeting"
+    assert provider.user_payload["user_message"] == "xin chào"
+
+
+def test_selector_maps_start_booking_from_llm() -> None:
+    provider = FakeLLMProvider({"result": {"action": "start_booking"}})
+    selector = LLMDialogueActionSelector(provider)
+    context = ConversationContext(session_id="session-1")
+
+    action = selector.select(
+        ConversationTurn("session-1", "Tôi muốn đặt xe", context),
+        context,
+    )
+
+    assert isinstance(action, StartBookingAction)
+    assert provider.user_payload["user_message"] == "Tôi muốn đặt xe"
+
+
+def test_selector_maps_location_number_from_llm() -> None:
+    provider = FakeLLMProvider({"result": {"action": "select_location", "candidate_number": 2}})
+    selector = LLMDialogueActionSelector(provider)
+    context = ConversationContext(
+        session_id="session-1",
+        state=DialogueState.CLARIFYING_LOCATION,
+        pending_location=PendingLocationResolution(
+            field_name="destination",
+            original_text="Mỹ Đình",
+            candidates=[
+                LocationCandidate("1", "A", "A, Hà Nội"),
+                LocationCandidate("2", "B", "B, Hà Nội"),
+            ],
+        ),
+    )
+
+    action = selector.select(ConversationTurn("session-1", "2", context), context)
+
+    assert isinstance(action, SelectLocationAction)
+    assert action.candidate_number == 2
+    assert provider.user_payload["user_message"] == "2"
+
+
+def test_selector_maps_readback_scope_from_llm() -> None:
+    provider = FakeLLMProvider({"result": {"action": "readback", "scope": "both"}})
+    selector = LLMDialogueActionSelector(provider)
+    context = ConversationContext(
+        session_id="session-1",
+        last_assistant_message="Bạn muốn đi đến đâu ạ?",
+    )
+
+    action = selector.select(ConversationTurn("session-1", "đọc lại giúp tôi", context), context)
+
+    assert isinstance(action, ReadbackAction)
+    assert action.scope == "both"

@@ -1,0 +1,31 @@
+{
+  "run_id": "2026-06-28T15:32:41.603328+00:00",
+  "config": {
+    "llm_model": "gpt-4o-mini",
+    "mode": "e2e_voice_piper",
+    "stt_enabled": true,
+    "stt_provider": "zipformer",
+    "tts_enabled": true,
+    "tts_provider": "piper",
+    "tts_model_path": "C:\\Users\\lapto\\C2-App-161\\tmp\\tts\\baohan250626.onnx",
+    "tts_config_path": "C:\\Users\\lapto\\C2-App-161\\tmp\\tts\\config.json",
+    "vietmap_enabled": true,
+    "voice_dir": "data\\voice"
+  },
+  "token_usage": {
+    "openai_request_count": 63,
+    "openai_error_count": 0,
+    "openai_error_rate": 0.0,
+    "prompt_tokens": 173392,
+    "completion_tokens": 1551,
+    "total_tokens": 174943,
+    "cached_tokens": 157696,
+    "reasoning_tokens": 0,
+    "estimated_cost_usd": null,
+    "token_usage_missing_turns": 0,
+    "max_total_tokens_per_turn": 3374,
+    "over_budget_turns": 0,
+    "over_prompt_budget_turns": 0,
+    "over_completion_budget_turns": 0
+  }
+}

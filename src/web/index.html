@@ -3,99 +3,87 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>V-VoiceRide Demo</title>
+    <title>V-VoiceRide Login</title>
     <link rel="stylesheet" href="/static/styles.css" />
-    <script src="/static/app.js?v=demo-ui-2" defer></script>
+    <script src="/static/auth.js?v=prod-db-deploy-1" defer></script>
   </head>
   <body>
-    <main class="app-shell">
+    <main class="app-shell auth-shell">
       <header class="hero">
         <div>
-          <p class="eyebrow">MVP voice booking</p>
+          <p class="eyebrow">Production auth</p>
           <h1>V-VoiceRide</h1>
           <p class="hero-copy">
-            Đặt xe mô phỏng bằng giọng nói tiếng Việt. Nói yêu cầu, hệ thống chuyển
-            thành transcript, hỏi lại khi thiếu thông tin và chỉ tạo booking sau xác nhận.
+            Đăng nhập để đặt xe mô phỏng bằng giọng nói. Tài khoản mới cần xác minh email
+            trước khi đăng nhập.
           </p>
         </div>
         <div class="hero-badge">
           <span class="badge-dot"></span>
-          Demo local
+          Auth + RBAC
         </div>
       </header>
 
-      <div class="main-grid">
-        <section class="card chat-card" aria-labelledby="chatTitle">
-          <div class="card-heading">
-            <div>
-              <p class="section-kicker">Conversation</p>
-              <h2 id="chatTitle">Chat đặt xe</h2>
-            </div>
-          </div>
-          <div class="chat-status-panel">
-            <p id="status" class="status-text">Sẵn sàng ghi âm hoặc nhập tin nhắn.</p>
-            <div class="transcript-box">
-              <span>Transcript gần nhất</span>
-              <p id="latestTranscript">Chưa có transcript.</p>
-            </div>
-          </div>
-          <div id="chatLog" aria-live="polite"></div>
-          <form id="chatForm" class="chat-form">
+      <p id="pageStatus" class="form-status page-status" role="status"></p>
+
+      <section class="auth-grid">
+        <form id="loginForm" class="card auth-card">
+          <p class="section-kicker">Login</p>
+          <h2>Đăng nhập</h2>
+          <label>
+            Email
+            <input name="email" autocomplete="email" type="email" required />
+          </label>
+          <label>
+            Mật khẩu
             <input
-              id="chatInput"
-              autocomplete="off"
-              placeholder="Ví dụ: Tôi muốn đặt xe từ Mỹ Đình đến Bạch Mai bằng xe máy"
-              type="text"
+              name="password"
+              autocomplete="current-password"
+              type="password"
+              minlength="8"
+              required
             />
-            <button class="primary-button" type="submit">Gửi</button>
-            <button id="recordButton" class="primary-button record-button" type="button">
-              Bắt đầu ghi âm
-            </button>
-          </form>
-        </section>
+          </label>
+          <button class="primary-button" type="submit">Đăng nhập</button>
+          <p id="loginStatus" class="form-status" role="status"></p>
+        </form>
 
-        <aside class="side-column">
-          <section class="card state-card" aria-labelledby="stateTitle">
-            <p class="section-kicker">Trip state</p>
-            <h2 id="stateTitle">Thông tin chuyến đi</h2>
-            <dl class="state-list">
-              <div>
-                <dt>Điểm đón</dt>
-                <dd id="pickupValue">Chưa có</dd>
-              </div>
-              <div>
-                <dt>Điểm đến</dt>
-                <dd id="destinationValue">Chưa có</dd>
-              </div>
-              <div>
-                <dt>Loại xe</dt>
-                <dd id="vehicleValue">Chưa có</dd>
-              </div>
-              <div>
-                <dt>Xác nhận</dt>
-                <dd id="confirmedValue">Chưa xác nhận</dd>
-              </div>
-            </dl>
-          </section>
+        <form id="registerForm" class="card auth-card">
+          <p class="section-kicker">Register</p>
+          <h2>Đăng ký user</h2>
+          <label>
+            Tên hiển thị
+            <input name="display_name" autocomplete="name" type="text" maxlength="120" required />
+          </label>
+          <label>
+            Email
+            <input name="email" autocomplete="email" type="email" required />
+          </label>
+          <label>
+            Mật khẩu
+            <input
+              name="password"
+              autocomplete="new-password"
+              type="password"
+              minlength="8"
+              maxlength="128"
+              required
+            />
+          </label>
+          <button class="primary-button" type="submit">Đăng ký</button>
+          <p id="registerStatus" class="form-status" role="status"></p>
+        </form>
 
-          <section class="card booking-card" aria-labelledby="bookingTitle">
-            <p class="section-kicker">Mock booking</p>
-            <h2 id="bookingTitle">Trạng thái booking</h2>
-            <div id="bookingState" class="empty-state">
-              Chưa tạo booking. Booking chỉ được tạo sau khi người dùng xác nhận rõ ràng.
-            </div>
-          </section>
-        </aside>
-      </div>
-
-      <section class="card debug-card" aria-labelledby="debugTitle">
-        <div class="card-heading">
-          <div>
-            <p class="section-kicker">Debug</p>
-            <h2 id="debugTitle">Context JSON</h2>
-          </div>
-        </div>
-        <pre id="formState"></pre>
+        <form id="resendForm" class="card auth-card">
+          <p class="section-kicker">Verify email</p>
+          <h2>Gửi lại email xác minh</h2>
+          <label>
+            Email
+            <input name="email" autocomplete="email" type="email" required />
+          </label>
+          <button class="secondary-button" type="submit">Gửi lại xác minh</button>
+          <p id="resendStatus" class="form-status" role="status"></p>
+        </form>
       </section>
     </main>
   </body>

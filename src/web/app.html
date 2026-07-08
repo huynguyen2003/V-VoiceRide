@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>V-VoiceRide App</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+    <script src="/static/app.js?v=hide-audio-key-1" defer></script>
+  </head>
+  <body>
+    <main class="app-shell booking-shell">
+      <header class="top-bar" aria-label="Thông tin ứng dụng">
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">V</span>
+          <div>
+            <p class="app-label">Demo đặt xe</p>
+            <h1>V-VoiceRide</h1>
+          </div>
+        </div>
+        <div class="account-panel compact">
+          <span id="accountInfo">Đang tải tài khoản...</span>
+          <button id="logoutButton" class="secondary-button" type="button">Đăng xuất</button>
+        </div>
+      </header>
+
+      <section class="chat-stage" aria-labelledby="chatTitle">
+        <div class="chat-heading">
+          <div>
+            <p class="section-kicker">Chatbot đặt xe</p>
+            <h2 id="chatTitle">Bạn muốn đi đâu?</h2>
+          </div>
+          <span class="assistant-pill">
+            <span class="assistant-dot" aria-hidden="true"></span>
+            Trợ lý sẵn sàng
+          </span>
+        </div>
+        <div class="session-toolbar" aria-label="Quản lý đoạn chat">
+          <button id="newChatButton" class="secondary-button" type="button">Chat mới</button>
+          <label for="conversationSelect">Chọn đoạn chat</label>
+          <select id="conversationSelect">
+            <option value="">Đang tải lịch sử...</option>
+          </select>
+        </div>
+        <div id="chatLog" aria-live="polite"></div>
+        <p id="status" class="status-text" aria-live="polite">
+          Sẵn sàng ghi âm hoặc nhập tin nhắn.
+        </p>
+
+        <form id="chatForm" class="chat-form" hidden>
+          <label for="chatInput">Nhập yêu cầu đặt xe</label>
+          <div class="input-row">
+            <input
+              id="chatInput"
+              autocomplete="off"
+              placeholder="Ví dụ: Đặt xe từ Mỹ Đình đến Bạch Mai"
+              type="text"
+            />
+            <button class="send-button" type="submit">Gửi</button>
+          </div>
+        </form>
+
+        <div class="voice-controls" aria-label="Điều khiển chat">
+          <button
+            id="textModeButton"
+            class="control-button side-control text-control"
+            type="button"
+            aria-expanded="false"
+            aria-controls="chatForm"
+          >
+            <span class="control-icon" aria-hidden="true">Aa</span>
+            <span>Nhập</span>
+          </button>
+          <button
+            id="recordButton"
+            class="mic-button"
+            type="button"
+            aria-describedby="status"
+            aria-pressed="false"
+          >
+            <span class="mic-symbol" aria-hidden="true"></span>
+            <span class="mic-text">Ghi âm</span>
+          </button>
+          <button
+            id="replayLastButton"
+            class="control-button side-control replay-control"
+            type="button"
+            disabled
+          >
+            <span class="control-icon" aria-hidden="true">R</span>
+            <span>Nghe lại</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="trip-card" aria-labelledby="tripTitle">
+        <div class="section-heading">
+          <p class="section-kicker">Tóm tắt chuyến đi</p>
+          <h2 id="tripTitle">Kiểm tra trước khi xác nhận</h2>
+        </div>
+        <dl class="state-list">
+          <div>
+            <dt>Điểm đón</dt>
+            <dd id="pickupValue">Chưa có</dd>
+          </div>
+          <div>
+            <dt>Điểm đến</dt>
+            <dd id="destinationValue">Chưa có</dd>
+          </div>
+          <div>
+            <dt>Loại xe</dt>
+            <dd id="vehicleValue">Chưa có</dd>
+          </div>
+          <div>
+            <dt>Xác nhận</dt>
+            <dd id="confirmedValue">Chưa xác nhận</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="booking-card" aria-labelledby="bookingTitle">
+        <div class="section-heading">
+          <p class="section-kicker">Booking</p>
+          <h2 id="bookingTitle">Trạng thái đặt xe</h2>
+        </div>
+        <div id="bookingState" class="empty-state">
+          Chưa tạo booking. Booking chỉ được tạo sau khi bạn xác nhận rõ ràng.
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

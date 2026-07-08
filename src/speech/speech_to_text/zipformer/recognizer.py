@@ -63,14 +63,14 @@ class ZipformerRecognizer:
             sample_rate=16000,
             feature_dim=80,
             decoding_method="greedy_search",
-            provider="cpu",
+            provider=self._config.provider,
         )
         return self._recognizer
 
     def _required_model_files(self) -> dict[str, Path]:
         return {
-            "encoder": self._config.model_dir / "encoder-epoch-20-avg-10.int8.onnx",
-            "decoder": self._config.model_dir / "decoder-epoch-20-avg-10.int8.onnx",
-            "joiner": self._config.model_dir / "joiner-epoch-20-avg-10.int8.onnx",
-            "tokens": self._config.model_dir / "config.json",
+            "encoder": self._config.model_dir / "encoder.int8.onnx",
+            "decoder": self._config.model_dir / "decoder.onnx",
+            "joiner": self._config.model_dir / "joiner.int8.onnx",
+            "tokens": self._config.model_dir / "tokens.txt",
         }

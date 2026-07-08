@@ -1,23 +1,26 @@
 """Shared data schemas for module contracts."""
 
-from .conversation import (
-    BookingLocation,
-    ConversationContext,
+from .booking import MockBooking
+from .conversation_api import (
+    ChatRequest,
     ConversationReply,
-    ConversationSlots,
     ConversationTurn,
-    DeferredLocationResolution,
-    DialogueState,
-    LocationCandidate,
-    MockBooking,
-    PendingLocationResolution,
     VoiceConversationReply,
     VoiceConversationTurn,
+    VoiceRequest,
+)
+from .conversation_state import ConversationContext, ConversationSlots, DialogueState
+from .location import (
+    BookingLocation,
+    DeferredLocationResolution,
+    LocationCandidate,
+    PendingLocationResolution,
 )
 from .speech import SpeechAudio, SpeechText
 
 __all__ = [
     "BookingLocation",
+    "ChatRequest",
     "ConversationContext",
     "ConversationReply",
     "ConversationSlots",
@@ -31,4 +34,5 @@ __all__ = [
     "SpeechText",
     "VoiceConversationReply",
     "VoiceConversationTurn",
+    "VoiceRequest",
 ]

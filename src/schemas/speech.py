@@ -23,3 +23,8 @@ class SpeechAudio:
     audio_path: str | None = None
     mime_type: str = "audio/webm"
     language: str = "vi"
+    provider: str | None = None
+    latency_ms: int | None = None
+    audio_size_bytes: int | None = None
+    audio_duration_sec: float | None = None
+    real_time_factor: float | None = None

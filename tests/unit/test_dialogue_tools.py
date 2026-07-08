@@ -109,7 +109,7 @@ def test_confirm_booking_creates_mock_booking_when_required_fields_exist() -> No
     assert confirmed_context.booking.pickup == "VinUni"
     assert confirmed_context.booking.destination == "Bệnh viện Bạch Mai"
     assert confirmed_context.booking.vehicle_type == "xe 4 chỗ"
-    assert confirmed_context.booking.status == "mock_confirmed"
+    assert confirmed_context.booking.status == "confirmed"
 
 
 def test_confirm_booking_rejects_missing_required_fields() -> None:

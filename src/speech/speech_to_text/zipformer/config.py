@@ -11,6 +11,7 @@ class ZipformerConfig:
     ffmpeg_path: str
     timeout_seconds: int
     max_audio_bytes: int
+    provider: str
 
 
 def load_zipformer_config(
@@ -18,6 +19,7 @@ def load_zipformer_config(
     ffmpeg_path: str | None = None,
     timeout_seconds: int | None = None,
     max_audio_bytes: int | None = None,
+    provider: str | None = None,
 ) -> ZipformerConfig:
     return ZipformerConfig(
         model_dir=Path(
@@ -27,4 +29,5 @@ def load_zipformer_config(
         timeout_seconds=timeout_seconds or int(os.getenv("STT_TIMEOUT_SECONDS", "30")),
         max_audio_bytes=max_audio_bytes
         or int(os.getenv("STT_MAX_AUDIO_BYTES", str(10 * 1024 * 1024))),
+        provider=provider or os.getenv("STT_ZIPFORMER_PROVIDER", "cpu"),
     )
