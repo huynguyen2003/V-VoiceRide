@@ -1,37 +1,36 @@
-# Architecture: V-VoiceRide
+# Kiến trúc: V-VoiceRide
 
-## 1. Mục Đích
+## 1. Mục đích
 
-Tài liệu này mô tả kiến trúc implementation hiện tại của V-VoiceRide. Trọng tâm là cách hệ thống đang được tổ chức, cách dữ liệu đi qua backend, cách state hội thoại được bảo vệ, và cách các API/web pages phối hợp để tạo booking giả lập an toàn.
+Tài liệu này mô tả kiến trúc triển khai hiện tại của V-VoiceRide. Trọng tâm là cách hệ thống được tổ chức, cách dữ liệu đi qua backend, cách state hội thoại được bảo vệ, và cách các API/web pages phối hợp để tạo booking giả lập an toàn.
 
-V-VoiceRide là một FastAPI web app phục vụ cả API và web UI. Backend là nguồn sự thật cho auth, RBAC, conversation state, booking, speech processing, LLM action selection, geocoding và admin operations.
+V-VoiceRide là ứng dụng web FastAPI phục vụ cả API và web UI. Backend là nguồn sự thật cho auth, RBAC, conversation state, booking, speech processing, LLM action selection, geocoding và admin operations.
 
-## 2. System Overview
+## 2. Tổng quan hệ thống
 
 ```mermaid
 flowchart TD
-    User["User Browser"] --> Web["FastAPI Web Pages<br/>index.html / app.html / admin.html"]
-    Web --> Static["Static Assets<br/>auth.js / app.js / admin.js / styles.css"]
-    Static --> API["FastAPI API Routers"]
+    User["Trình duyệt user"] --> Web["FastAPI web pages<br/>index.html / app.html / admin.html"]
+    Web --> Static["Static assets<br/>auth.js / app.js / admin.js / styles.css"]
+    Static --> API["FastAPI API routers"]
 
-    API --> Auth["Auth Module"]
-    API --> Conversation["Conversation Module"]
-    API --> Speech["Speech Module"]
-    API --> Admin["Admin Module"]
+    API --> Auth["Module auth"]
+    API --> Conversation["Module conversation"]
+    API --> Speech["Module speech"]
+    API --> Admin["Module admin"]
 
-    Conversation --> Dialogue["Dialogue Agent<br/>LLM action + deterministic workflows"]
-    Conversation --> TTS["TTS Provider"]
-    Speech --> STT["STT Provider"]
-    Dialogue --> LLM["OpenAI JSON LLM Provider"]
-    Dialogue --> Geo["Vietmap Location Resolver"]
+    Conversation --> Dialogue["Dialogue agent<br/>LLM action + workflow deterministic"]
+    Conversation --> TTS["TTS provider"]
+    Speech --> STT["STT provider"]
+    Dialogue --> LLM["OpenAI JSON LLM provider"]
+    Dialogue --> Geo["Vietmap location resolver"]
 
     Auth --> DB[(PostgreSQL)]
     Conversation --> DB
     Admin --> DB
-    Speech --> DB
 ```
 
-### Runtime Stack
+### Công nghệ runtime
 
 - Python `>=3.11,<3.12`
 - FastAPI
@@ -43,7 +42,7 @@ flowchart TD
 - Docker Compose cho local Postgres/Mailpit
 - Dockerfile cho một service FastAPI trên port `7860`
 
-### Entry Points
+### Điểm vào
 
 | Path | Mục đích |
 | --- | --- |
@@ -51,12 +50,12 @@ flowchart TD
 | `/app` | Trang user đặt booking bằng voice/text. |
 | `/admin` | Trang admin quản trị user, booking và audit log. |
 | `/static/*` | Static assets cho các trang web. |
-| `/auth/*` | Auth API. |
+| `/auth/*` | API auth. |
 | `/conversation/*` | Conversation/booking API. |
 | `/speech/*` | Speech utility API. |
-| `/admin/*` | Admin API. |
+| `/admin/*` | API admin. |
 
-## 3. Source Layout
+## 3. Cấu trúc mã nguồn
 
 ```txt
 src/
@@ -78,6 +77,7 @@ src/
   core/
     config.py
     logging.py
+    telemetry.py
   database/
     base.py
     conversation_store.py
@@ -112,33 +112,33 @@ src/
       styles.css
 ```
 
-## 4. Request Architecture
+## 4. Kiến trúc request
 
-### 4.1 Authenticated Routing
+### 4.1 Điều hướng theo auth
 
 ```mermaid
 flowchart TD
-    Start["GET /, /app, or /admin"] --> ReadCookie["Read session cookie"]
-    ReadCookie --> SessionLookup["Lookup AuthSession by token hash"]
+    Start["GET /, /app hoặc /admin"] --> ReadCookie["Đọc session cookie"]
+    ReadCookie --> SessionLookup["Tìm AuthSession bằng token hash"]
     SessionLookup --> UserLookup["Load User"]
     UserLookup --> Role{"Role"}
-    Role -->|"user"| UserApp["Serve or redirect to /app"]
-    Role -->|"admin"| AdminApp["Serve or redirect to /admin"]
-    SessionLookup -->|"missing / expired / revoked"| LoginPage["Serve / redirect to auth page"]
+    Role -->|"user"| UserApp["Serve hoặc redirect tới /app"]
+    Role -->|"admin"| AdminApp["Serve hoặc redirect tới /admin"]
+    SessionLookup -->|"missing / expired / revoked"| LoginPage["Serve / redirect tới trang auth"]
 ```
 
-FastAPI page routes provide same-origin navigation and role-aware redirects. API endpoints still enforce auth and role through dependencies.
+Các page route của FastAPI xử lý điều hướng cùng origin và redirect theo role. API endpoint vẫn enforce auth/role qua dependencies.
 
-### 4.2 Text Conversation Flow
+### 4.2 Luồng conversation bằng text
 
 ```mermaid
 sequenceDiagram
-    participant B as Browser app.js
+    participant B as Trình duyệt app.js
     participant API as /conversation/chat
     participant Store as ConversationStore
     participant Agent as BookingDialogueAgent
     participant DB as PostgreSQL
-    participant TTS as TTS Provider
+    participant TTS as TTS provider
 
     B->>API: POST session_id + message + CSRF
     API->>Store: load_context(user_id, session_id)
@@ -154,16 +154,16 @@ sequenceDiagram
     API-->>B: ConversationReply
 ```
 
-### 4.3 Voice Conversation Flow
+### 4.3 Luồng conversation bằng voice
 
 ```mermaid
 sequenceDiagram
-    participant B as Browser MediaRecorder
+    participant B as Trình duyệt MediaRecorder
     participant API as /conversation/voice
-    participant STT as STT Provider
+    participant STT as STT provider
     participant Store as ConversationStore
     participant Agent as BookingDialogueAgent
-    participant TTS as TTS Provider
+    participant TTS as TTS provider
     participant DB as PostgreSQL
 
     B->>API: POST session_id + audio_base64 + mime_type + CSRF
@@ -181,12 +181,12 @@ sequenceDiagram
     API-->>B: transcript + ConversationReply
 ```
 
-### 4.4 Admin Dashboard Flow
+### 4.4 Luồng dashboard admin
 
 ```mermaid
 sequenceDiagram
-    participant A as Browser admin.js
-    participant API as Admin API
+    participant A as Trình duyệt admin.js
+    participant API as API admin
     participant DB as PostgreSQL
 
     A->>API: GET /admin/users
@@ -205,17 +205,17 @@ sequenceDiagram
     API-->>A: AdminBookingResponse
 ```
 
-## 5. Core Design Decisions
+## 5. Quyết định thiết kế cốt lõi
 
-### 5.1 FastAPI Owns The Application Boundary
+### 5.1 FastAPI quản lý ranh giới ứng dụng
 
-FastAPI serves the web pages, static files and JSON APIs from the same origin. This keeps session cookie handling, CSRF protection and local deployment straightforward.
+FastAPI phục vụ web pages, static files và JSON APIs từ cùng origin. Cách này giúp xử lý session cookie, CSRF protection và local deployment gọn hơn.
 
-### 5.2 Backend Owns Conversation State
+### 5.2 Backend quản lý conversation state
 
-The browser sends `session_id` and the latest user input. The backend loads `ConversationContext` from `conversation_sessions.context_json`, applies dialogue workflow rules, and persists the updated context.
+Trình duyệt gửi `session_id` và input mới nhất của user. Backend load `ConversationContext` từ `conversation_sessions.context_json`, áp dụng rule trong dialogue workflow, rồi lưu context đã cập nhật.
 
-This keeps booking-critical state under backend control:
+Nhờ vậy các state quan trọng cho booking luôn nằm dưới quyền kiểm soát của backend:
 
 - required slots
 - pending location choices
@@ -224,38 +224,38 @@ This keeps booking-critical state under backend control:
 - confirmed flag
 - mock booking payload
 
-### 5.3 LLM Selects Actions, Workflows Apply Rules
+### 5.3 LLM chọn action, workflow áp dụng rule
 
-The dialogue layer splits AI interpretation from state mutation:
+Dialogue layer tách việc AI diễn giải câu nói khỏi việc mutate state:
 
 ```mermaid
 flowchart LR
-    Input["User message / STT transcript"] --> Selector["LLMDialogueActionSelector"]
-    Selector --> Action["Structured DialogueAction"]
+    Input["Tin nhắn user / STT transcript"] --> Selector["LLMDialogueActionSelector"]
+    Selector --> Action["DialogueAction có cấu trúc"]
     Action --> Policy["DialogueActionPolicy"]
     Policy --> Executor["DialogueActionExecutor"]
-    Executor --> Workflow["Slot / Location / Confirmation Workflow"]
+    Executor --> Workflow["Slot / Location / Confirmation workflow"]
     Workflow --> Reply["DialogueReplyBuilder"]
     Reply --> Store["ConversationStore"]
 ```
 
-The LLM proposes a structured action. Policy and deterministic workflows decide how state changes.
+LLM đề xuất một action có cấu trúc. Policy và deterministic workflows quyết định state có được thay đổi hay không.
 
-### 5.4 Conversation Context Is The Draft
+### 5.4 ConversationContext là bản nháp booking
 
-The booking draft lives inside `ConversationContext.slots`:
+Booking draft nằm trong `ConversationContext.slots`:
 
 - `pickup`
 - `destination`
 - `vehicle_type`
 
-Location fields can be raw strings or resolved `BookingLocation` objects. When the assistant prepares readback, it records `confirmation_revision = draft_revision`. When the draft changes, `draft_revision` increments.
+Location fields có thể là raw string hoặc object `BookingLocation` đã resolve. Khi assistant chuẩn bị readback, hệ thống ghi `confirmation_revision = draft_revision`. Khi draft thay đổi, `draft_revision` tăng.
 
-### 5.5 Booking Persistence Happens After Confirmation
+### 5.5 Booking chỉ được lưu sau confirmation
 
-`ConfirmationWorkflow.confirm()` validates required slots and revision freshness, then creates a `MockBooking`. `ConversationStore.save_reply()` persists the booking row when the reply context is confirmed.
+`ConfirmationWorkflow.confirm()` kiểm tra required slots và revision freshness, sau đó tạo `MockBooking`. `ConversationStore.save_reply()` lưu booking row khi reply context đã confirmed.
 
-## 6. Data Model
+## 6. Mô hình dữ liệu
 
 ```mermaid
 erDiagram
@@ -340,238 +340,260 @@ erDiagram
         json after_json
         datetime created_at
     }
+
+    RATE_LIMIT_EVENTS {
+        int id PK
+        string key
+        string action
+        datetime created_at
+    }
 ```
 
-### Tables
+### Các bảng
 
-| Table | Purpose |
+| Bảng | Mục đích |
 | --- | --- |
-| `users` | Account identity, role, verification and disabled state. |
-| `auth_sessions` | Opaque login sessions and CSRF token hashes. |
-| `email_verification_tokens` | Email verification lifecycle. |
-| `conversation_sessions` | Per-user conversation state and current draft context. |
-| `conversation_turns` | User/assistant transcript history. |
-| `bookings` | Persisted mock bookings after confirmation. |
-| `audit_logs` | Admin action audit trail. |
-| `rate_limit_events` | Auth flow rate limit records. |
+| `users` | Danh tính account, role, trạng thái verification và disabled. |
+| `auth_sessions` | Login sessions dạng opaque và CSRF token hashes. |
+| `email_verification_tokens` | Vòng đời email verification. |
+| `conversation_sessions` | Conversation state và draft context theo từng user. |
+| `conversation_turns` | Lịch sử transcript user/assistant. |
+| `bookings` | Mock bookings đã được lưu sau confirmation. |
+| `audit_logs` | Audit trail cho thao tác admin. |
+| `rate_limit_events` | Bản ghi rate limit của auth flow. |
 
-## 7. Conversation State Machine
+## 7. State machine của conversation
 
-### 7.1 State Codes
+### 7.1 Mã trạng thái
 
-| State | Meaning |
+| State | Ý nghĩa |
 | --- | --- |
-| `collecting_details` | Collecting pickup, destination and vehicle type. |
-| `clarifying_location` | Waiting for user to select or refine a location candidate. |
-| `awaiting_confirmation` | Required slots are complete and readback is ready. |
-| `selecting_field_to_change` | User declined confirmation and is choosing what to edit. |
-| `booking_confirmed` | Booking is confirmed in the conversation context. |
+| `collecting_details` | Đang thu thập pickup, destination và vehicle type. |
+| `clarifying_location` | Đang chờ user chọn hoặc refine location candidate. |
+| `awaiting_confirmation` | Required slots đã đủ và readback đã sẵn sàng. |
+| `selecting_field_to_change` | User từ chối confirmation và đang chọn field cần sửa. |
+| `booking_confirmed` | Booking đã được confirmed trong conversation context. |
 
-### 7.2 State Flow
+### 7.2 Luồng trạng thái
 
 ```mermaid
-stateDiagram-v2
-    [*] --> collecting_details
-    collecting_details --> collecting_details: update missing slots
-    collecting_details --> clarifying_location: multiple location candidates
-    clarifying_location --> clarifying_location: invalid choice or refine
-    clarifying_location --> collecting_details: location selected
-    collecting_details --> awaiting_confirmation: required slots complete
-    awaiting_confirmation --> collecting_details: update slot
-    awaiting_confirmation --> selecting_field_to_change: reject confirmation
-    selecting_field_to_change --> collecting_details: choose/update field
-    awaiting_confirmation --> booking_confirmed: confirm with current revision
-    booking_confirmed --> booking_confirmed: repeat confirmation
-    booking_confirmed --> collecting_details: update booking slots
+flowchart TD
+    Start["Bắt đầu"] --> Collect["collecting_details"]
+    Collect -->|"Cập nhật slot"| Collect
+    Collect -->|"Nhiều candidate"| Clarify["clarifying_location"]
+    Clarify -->|"Chọn sai / refine"| Clarify
+    Clarify -->|"Đã chọn location"| Collect
+    Collect -->|"Đủ slot"| Await["awaiting_confirmation"]
+    Await -->|"Sửa slot"| Collect
+    Await -->|"Từ chối"| Change["selecting_field_to_change"]
+    Change -->|"Chọn field / cập nhật"| Collect
+    Await -->|"Confirm hợp lệ"| Confirmed["booking_confirmed"]
+    Confirmed -->|"Confirm lại"| Confirmed
+    Confirmed -->|"Sửa booking"| Collect
 ```
 
-### 7.3 Required Slots
+### 7.3 Required slots
 
-The confirmation workflow requires:
+Confirmation workflow yêu cầu:
 
 - pickup
 - destination
 - vehicle type
 
-### 7.4 Revision Guard
+### 7.4 Revision guard
 
 ```mermaid
 flowchart TD
-    Draft["Draft slots"] --> Readback["Readback generated"]
+    Draft["Draft slots"] --> Readback["Readback được tạo"]
     Readback --> Revision["confirmation_revision = draft_revision"]
-    Revision --> UserEdit{"User edits slot?"}
-    UserEdit -->|"yes"| Increment["draft_revision increments"]
-    Increment --> NewReadback["New readback required"]
-    UserEdit -->|"no"| Confirm["Confirm booking"]
+    Revision --> UserEdit{"User sửa slot?"}
+    UserEdit -->|"có"| Increment["draft_revision tăng"]
+    Increment --> NewReadback["Cần readback mới"]
+    UserEdit -->|"không"| Confirm["Confirm booking"]
     Confirm --> Check{"confirmation_revision == draft_revision"}
-    Check -->|"yes"| Persist["Persist booking"]
-    Check -->|"no"| NewReadback
+    Check -->|"đúng"| Persist["Lưu booking"]
+    Check -->|"sai"| NewReadback
 ```
 
-The revision guard protects the app from confirming an older readback after the user changes pickup, destination or vehicle type.
+Revision guard bảo vệ app khỏi việc confirm một readback cũ sau khi user thay đổi pickup, destination hoặc vehicle type.
 
-## 8. API Surface
+## 8. Bề mặt API
 
-### Auth API
+### API auth
 
-| Method | Endpoint | Access | Purpose |
+| Phương thức | Endpoint | Quyền | Mục đích |
 | --- | --- | --- | --- |
-| `POST` | `/auth/register` | Public | Create user and send verification email. |
-| `GET` | `/auth/verify?token=...` | Public | Consume verification token. |
-| `POST` | `/auth/resend-verification` | Public | Send a new verification email. |
-| `POST` | `/auth/login` | Public | Create auth session and CSRF token. |
-| `POST` | `/auth/logout` | Auth + CSRF | Revoke current session. |
-| `GET` | `/auth/me` | Auth | Return current user. |
+| `POST` | `/auth/register` | Public | Tạo user và gửi verification email. |
+| `GET` | `/auth/verify?token=...` | Public | Consume verification token và redirect về trang auth. |
+| `POST` | `/auth/resend-verification` | Public | Gửi verification email mới. |
+| `POST` | `/auth/login` | Public | Tạo auth session và CSRF token. |
+| `POST` | `/auth/logout` | Auth + CSRF | Revoke session hiện tại. |
+| `GET` | `/auth/me` | Auth | Trả về current user. |
 | `GET` | `/auth/csrf` | Auth | Rotate CSRF token. |
 
-### Conversation API
+### API conversation
 
-| Method | Endpoint | Access | Purpose |
+| Phương thức | Endpoint | Quyền | Mục đích |
 | --- | --- | --- | --- |
-| `GET` | `/conversation/sessions` | User | List current user's conversations. |
-| `POST` | `/conversation/chat` | User + CSRF | Handle one text turn. |
-| `POST` | `/conversation/voice` | User + CSRF | Transcribe audio and handle one dialogue turn. |
+| `GET` | `/conversation/sessions` | User | Liệt kê conversation của current user. |
+| `POST` | `/conversation/chat` | User + CSRF | Xử lý một text turn. |
+| `POST` | `/conversation/voice` | User + CSRF | Chuyển audio thành transcript rồi xử lý một dialogue turn. |
 
-### Speech API
+### API speech
 
-| Method | Endpoint | Access | Purpose |
+| Phương thức | Endpoint | Quyền | Mục đích |
 | --- | --- | --- | --- |
-| `POST` | `/speech/transcribe` | User + CSRF | Direct STT utility endpoint. |
-| `POST` | `/speech/synthesize` | User + CSRF | Direct TTS utility endpoint. |
+| `POST` | `/speech/transcribe` | User + CSRF | STT utility endpoint trực tiếp. |
+| `POST` | `/speech/synthesize` | User + CSRF | TTS utility endpoint trực tiếp. |
 
-### Admin API
+### API admin
 
-| Method | Endpoint | Access | Purpose |
+| Phương thức | Endpoint | Quyền | Mục đích |
 | --- | --- | --- | --- |
-| `GET` | `/admin/users` | Admin | List users. |
-| `PATCH` | `/admin/users/{user_id}/disabled` | Admin + CSRF | Toggle user disabled state. |
-| `GET` | `/admin/bookings` | Admin | List bookings. |
-| `PATCH` | `/admin/bookings/{booking_id}/status` | Admin + CSRF | Set booking status to `cancelled` or `completed`. |
-| `GET` | `/admin/audit-logs` | Admin | List recent audit logs. |
+| `GET` | `/admin/users` | Admin | Liệt kê users. |
+| `PATCH` | `/admin/users/{user_id}/disabled` | Admin + CSRF | Bật/tắt trạng thái disabled của user thường. |
+| `GET` | `/admin/bookings` | Admin | Liệt kê bookings. |
+| `PATCH` | `/admin/bookings/{booking_id}/status` | Admin + CSRF | Đổi booking status sang `cancelled` hoặc `completed`. |
+| `GET` | `/admin/audit-logs` | Admin | Liệt kê audit logs gần nhất. |
 
-## 9. Frontend Architecture
+## 9. Kiến trúc frontend
 
-### Pages And Scripts
+### Trang và script
 
-| Page | Script | Responsibilities |
+| Trang | Script | Trách nhiệm |
 | --- | --- | --- |
 | `src/web/index.html` | `auth.js` | Register, verify status, resend verification, login. |
-| `src/web/app.html` | `app.js` | Voice/text booking UI, conversation history, TTS playback, booking summary. |
-| `src/web/admin.html` | `admin.js` | Admin tables for users, bookings and audit logs. |
+| `src/web/app.html` | `app.js` | UI đặt xe bằng voice/text, conversation history, TTS playback, booking summary. |
+| `src/web/admin.html` | `admin.js` | Bảng admin cho users, bookings và audit logs. |
 
-### Browser APIs
+### API trình duyệt
 
-- `MediaRecorder` records voice input.
-- `navigator.mediaDevices.getUserMedia` requests microphone access.
-- `crypto.randomUUID()` creates client conversation ids.
-- `fetch()` calls same-origin JSON APIs.
-- `Audio` plays TTS audio returned by backend.
-- `sessionStorage` caches the CSRF token for JS requests.
+- `MediaRecorder` ghi voice input.
+- `navigator.mediaDevices.getUserMedia` xin quyền microphone.
+- `crypto.randomUUID()` tạo client conversation id.
+- `fetch()` gọi same-origin JSON APIs.
+- `Audio` phát TTS audio backend trả về.
+- `sessionStorage` cache CSRF token cho JS requests.
 
-### User App UI State
+### UI state của user app
 
-The browser keeps short-lived interaction state:
+Trình duyệt giữ state tương tác ngắn hạn:
 
 - active conversation id
 - selected conversation option
-- latest backend conversation context
+- backend conversation context mới nhất
 - recording state
-- latest TTS audio URL
+- TTS audio URL mới nhất
 - chat log DOM
 - CSRF token cache
 
-Backend responses drive persisted state rendering.
+Backend response quyết định phần persisted state được render.
 
-## 10. Security Architecture
+## 10. Kiến trúc bảo mật
 
-### Authentication
+### Xác thực
 
-- Passwords are hashed with Argon2.
-- Session tokens are random opaque values.
-- Database stores session token hashes.
-- CSRF tokens are random opaque values.
-- Database stores CSRF token hashes.
-- Email verification gates login.
-- Disabled user sessions are revoked when admin disables the account.
+- Password được hash bằng Argon2.
+- Session token là giá trị random opaque.
+- Database chỉ lưu session token hash.
+- CSRF token là giá trị random opaque.
+- Database chỉ lưu CSRF token hash.
+- Email verification là điều kiện trước khi login.
+- Sessions của user bị disabled sẽ bị revoke khi admin khóa account.
 
 ### RBAC
 
-Backend dependencies enforce access:
+Backend dependencies enforce quyền truy cập:
 
 - `require_user`
 - `require_admin`
 - `get_auth_context`
 - `verify_csrf`
 
-User-owned data is queried by current `user_id`. Admin mutations create audit log rows.
+Dữ liệu thuộc user được query theo current `user_id`. Mutation của admin tạo audit log row.
 
-### Secret Handling
+### Quản lý secret
 
-Backend-only values are configured by environment variables:
+Các giá trị chỉ dùng ở backend được cấu hình bằng environment variables:
 
 - `DATABASE_URL`
+- `PUBLIC_APP_URL`
 - `OPENAI_API_KEY`
 - `VIETMAP_API_KEY`
 - SMTP credentials
 - `ADMIN_USERS_JSON`
 
-## 11. Providers
+## 11. Provider và nhà cung cấp ngoài
 
 ### STT
 
-Configured by `STT_PROVIDER`:
+Cấu hình bằng `STT_PROVIDER`:
 
-- `zipformer`
-- `openai`
-- `mock`
+| Provider | Ghi chú env |
+| --- | --- |
+| `zipformer` | Dùng `STT_ZIPFORMER_MODEL_DIR`, `STT_ZIPFORMER_PROVIDER`, `STT_FFMPEG_PATH`, `STT_MAX_AUDIO_BYTES`, `STT_TIMEOUT_SECONDS`. |
+| `openai` | Dùng `OPENAI_API_KEY` và `OPENAI_STT_MODEL`. |
+| `mock` | Fallback cho test/demo không cần STT bên ngoài. |
 
 ### TTS
 
-Configured by `TTS_PROVIDER`:
+Cấu hình bằng `TTS_PROVIDER`:
 
-- `openai`
-- `piper`
-- `fpt_ai`
-- `mock`
+| Provider | Ghi chú env |
+| --- | --- |
+| `openai` | Dùng `OPENAI_API_KEY`, `OPENAI_TTS_MODEL`, `OPENAI_TTS_VOICE`. |
+| `piper` | Dùng `TTS_PIPER_MODEL_PATH`, `TTS_PIPER_CONFIG_PATH`, `TTS_PIPER_USE_CUDA` và các env tuning. |
+| `fpt_ai` | Đã được register trong factory nhưng hiện raise `NotImplementedError`. |
+| `mock` | Fallback cho test/demo không cần TTS bên ngoài. |
 
 ### LLM
 
-Configured by:
+Cấu hình bằng:
 
 - `LLM_PROVIDER=openai`
 - `OPENAI_DIALOGUE_MODEL`
+- `OPENAI_API_KEY`
 
 ### Geocoding
 
-Configured by:
+Cấu hình bằng:
 
 - `MAP_PROVIDER=vietmap`
 - `VIETMAP_API_KEY`
 - `VIETMAP_SEARCH_URL`
 - `VIETMAP_DISPLAY_TYPE`
 - `VIETMAP_FOCUS`
+- `VIETMAP_CITY_ID`
+- `VIETMAP_ADMIN_NEW`
 - `VIETMAP_TIMEOUT_SECONDS`
 
-`LocationWorkflow` uses the resolver to turn ambiguous pickup/destination text into selectable `LocationCandidate` objects.
+`LocationWorkflow` dùng resolver để chuyển pickup/destination text mơ hồ thành các object `LocationCandidate` cho user lựa chọn. Workflow lấy tối đa 5 candidates từ resolver response.
 
-## 12. Observability
+## 12. Logging và quan sát hệ thống
 
-Logging uses a JSON formatter.
+Logging dùng JSON formatter.
 
-Key event names:
+Các event name chính:
 
 - `conversation_turn_received`
 - `stt_completed`
+- `stt_failed`
+- `tts_completed`
 - `conversation_turn_completed`
 - `conversation_turn_failed`
 - `tts_failed`
 - `dialogue_action_decision`
+- `dialogue_turn_completed`
+- `db_context_load_completed`
+- `db_persistence_completed`
 
-Sensitive dialogue fields are redacted by default. `EVAL_LOGGING=true` enables richer logs for evaluation runs.
+Các field hội thoại nhạy cảm được redact mặc định. `EVAL_LOGGING=true` bật log chi tiết hơn cho evaluation runs.
 
-Audit logs persist admin changes to users and bookings.
+In-process metric collection mặc định bị tắt và được bật bằng `EVAL_COLLECT_TELEMETRY=true`.
 
-## 13. Deployment
+Audit logs lưu thay đổi admin thực hiện trên users và bookings.
+
+## 13. Triển khai
 
 ### Local
 
@@ -588,28 +610,30 @@ python -m uvicorn app:app --app-dir src --reload --host 127.0.0.1 --port 8000
 
 ### Docker
 
-The Docker image:
+Docker image hiện tại:
 
-- uses `python:3.11-slim`
-- installs `espeak-ng` and `ffmpeg`
-- copies `src`
-- copies local STT/TTS model folders
-- installs the package with `.[local-tts]`
-- runs Uvicorn on port `7860`
+- dùng `python:3.11-slim`
+- cài `espeak-ng` và `ffmpeg`
+- copy `src`
+- copy local STT/TTS model folders từ `tmp/stt/zipformer-30m` và `tmp/tts`
+- cài package với `.[local-tts]`
+- chạy Uvicorn trên port `7860`
 
-### Database Migration
+Dockerfile hiện default `STT_PROVIDER=zipformer` và `TTS_PROVIDER=piper`, nên image build cần các local model folders tồn tại trừ khi Dockerfile/config được đổi sang mock hoặc OpenAI speech providers.
 
-Schema changes are managed by Alembic:
+### Migration database
+
+Thay đổi schema được quản lý bằng Alembic:
 
 ```powershell
 python -m alembic upgrade head
 ```
 
-The migration set creates the auth, conversation, booking, audit and rate-limit tables used by the app.
+Migration hiện tạo các bảng auth, conversation, booking, audit và rate-limit mà app sử dụng.
 
-## 14. Testing Strategy
+## 14. Chiến lược kiểm thử
 
-The current test suite covers:
+Test suite hiện tại cover:
 
 - auth bootstrap
 - auth/RBAC
@@ -628,7 +652,7 @@ The current test suite covers:
 - health
 - config
 
-Quality gates:
+Kiểm tra chất lượng:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
@@ -636,18 +660,18 @@ Quality gates:
 .\.venv\Scripts\python.exe -m compileall src tests migrations
 ```
 
-## 15. Architecture Summary
+## 15. Tóm tắt kiến trúc
 
-V-VoiceRide is organized around one backend-owned booking conversation loop:
+V-VoiceRide được tổ chức quanh một vòng lặp booking conversation do backend làm chủ:
 
 ```mermaid
 flowchart LR
-    Input["Voice or text input"] --> Context["Load server context"]
-    Context --> Action["Select dialogue action"]
-    Action --> Rules["Apply policy and workflow"]
-    Rules --> Reply["Build assistant reply"]
-    Reply --> Persist["Persist context, turns, booking"]
-    Persist --> UI["Render updated UI"]
+    Input["Voice hoặc text input"] --> Context["Load context từ server"]
+    Context --> Action["Chọn dialogue action"]
+    Action --> Rules["Áp dụng policy và workflow"]
+    Rules --> Reply["Tạo assistant reply"]
+    Reply --> Persist["Lưu context, turns, booking"]
+    Persist --> UI["Render UI mới"]
 ```
 
-The main architectural boundary is the separation between AI interpretation and deterministic state mutation. This keeps the booking confirmation flow testable while still allowing natural Vietnamese voice/text input.
+Ranh giới kiến trúc quan trọng nhất là tách AI interpretation khỏi deterministic state mutation. Nhờ đó luồng confirmation booking vẫn testable trong khi user vẫn có thể nói/nhập tiếng Việt tự nhiên.
