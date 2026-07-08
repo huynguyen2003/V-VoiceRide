@@ -40,3 +40,4 @@ infra/*.tfvars
 .ai-log/archive/
 
 AGENTS.md
+develop_guide/
