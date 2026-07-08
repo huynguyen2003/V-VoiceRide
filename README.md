@@ -1,15 +1,10 @@
----
-title: V-VoiceRide
-emoji: 🎙️
-colorFrom: blue
-colorTo: green
-sdk: docker
-app_port: 7860
----
-
 # V-VoiceRide
+V-VoiceRide là ứng dụng web mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. Sản phẩm hướng đến người lớn tuổi, người có thị lực kém và người gặp khó khăn khi thao tác trên các ứng dụng gọi xe truyền thống.
 
-V-VoiceRide là web app mô phỏng quy trình đặt xe bằng giọng nói tiếng Việt. Backend quản lý auth/RBAC, state hội thoại, booking và admin dashboard bằng PostgreSQL.
+## Thành viên dự án: 
+- Bùi Ngọc Khánh
+- Trần Đức Đăng Khôi
+- Nguyễn Quang Huy
 
 ## Tính năng chính
 
