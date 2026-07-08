@@ -1,12 +1,12 @@
-# Product Brief: V-VoiceRide
+# Tóm tắt sản phẩm: V-VoiceRide
 
-## Executive Summary
+## Tóm tắt
 
-V-VoiceRide là một web app FastAPI mô phỏng đặt xe bằng giọng nói tiếng Việt. Sản phẩm giúp user đã đăng nhập tạo booking giả lập bằng voice hoặc text, trong đó backend kiểm soát toàn bộ conversation state và chỉ persist booking sau bước readback + confirmation hợp lệ.
+V-VoiceRide là một ứng dụng web FastAPI mô phỏng đặt xe bằng giọng nói tiếng Việt. Sản phẩm giúp user đã đăng nhập tạo booking giả lập bằng voice hoặc text, trong đó backend kiểm soát toàn bộ conversation state và chỉ lưu booking sau bước readback + confirmation hợp lệ.
 
-Implementation hiện tại gồm:
+Phần triển khai hiện tại gồm:
 
-- FastAPI phục vụ web pages và JSON APIs cùng origin.
+- FastAPI phục vụ các web pages và JSON APIs cùng origin.
 - Frontend HTML/CSS/JavaScript thuần cho auth, user app và admin dashboard.
 - PostgreSQL lưu user, auth session, verification token, conversation state, conversation turns, booking, audit log và rate limit events.
 - Auth email/password với email verification, session cookie `HttpOnly`, CSRF và RBAC hai role: `user`, `admin`.
@@ -18,7 +18,7 @@ Implementation hiện tại gồm:
 
 Giá trị cốt lõi của V-VoiceRide là "voice-safe booking": người dùng có thể nói tự nhiên, nhưng hệ thống vẫn giữ được ranh giới an toàn giữa AI interpretation và booking persistence.
 
-## Problem
+## Vấn đề
 
 Người dùng gặp nhiều rủi ro khi đặt xe bằng giao diện truyền thống hoặc voice assistant thiếu guardrail:
 
@@ -29,7 +29,7 @@ Người dùng gặp nhiều rủi ro khi đặt xe bằng giao diện truyền 
 
 V-VoiceRide giải quyết vấn đề này bằng conversation state phía backend, required slots, readback, revision guard và explicit confirmation boundary.
 
-## Current Solution
+## Giải pháp hiện tại
 
 Luồng sản phẩm chính:
 
@@ -47,7 +47,7 @@ Luồng sản phẩm chính:
 12. Confirmation hợp lệ tạo `MockBooking` và persist vào bảng `bookings`.
 13. Admin theo dõi booking trên dashboard và cập nhật status khi vận hành demo.
 
-## Safety Model
+## Mô hình an toàn
 
 Các guardrail chính:
 
@@ -59,7 +59,7 @@ Các guardrail chính:
 - Booking được persist trong cùng transaction với conversation reply.
 - Conversation history và booking ownership luôn gắn với current user.
 
-## Users
+## Người dùng
 
 ### User
 
@@ -84,9 +84,9 @@ Admin có thể:
 - Đổi booking status từ `confirmed` sang `cancelled` hoặc `completed`.
 - Xem audit log gần nhất.
 
-## Current Capabilities
+## Năng lực hiện tại
 
-- Responsive FastAPI web app.
+- Ứng dụng web FastAPI responsive.
 - HTML/CSS/JavaScript frontend.
 - Auth email/password.
 - Email verification.
@@ -96,8 +96,8 @@ Admin có thể:
 - Voice input qua `MediaRecorder`.
 - Text fallback.
 - Conversation history theo user.
-- Server-side STT providers: `zipformer`, `openai`, `mock`.
-- Server-side TTS providers: `openai`, `piper`, `fpt_ai`, `mock`.
+- Server-side STT provider: `zipformer`, `openai`, `mock`.
+- Server-side TTS provider đang dùng được: `openai`, `piper`, `mock`; `fpt_ai` hiện là stub chưa triển khai.
 - LLM dialogue action selection qua OpenAI JSON provider.
 - Dialogue policy và deterministic workflows.
 - Vietmap location search.
@@ -108,7 +108,17 @@ Admin có thể:
 - Rate limiting cho auth flows.
 - Dockerfile, Docker Compose local, Alembic migration và Terraform mẫu cho Cloud Run.
 
-## Differentiation
+## Ngoài scope hiện tại
+
+Các phần sau chưa có trong implementation hiện tại:
+
+- Driver role hoặc driver dashboard.
+- Guest trip tracking không cần đăng nhập.
+- Map panel realtime trong user app.
+- Admin reset/seed demo data.
+- Supabase Auth/REST/frontend SDK.
+
+## Điểm khác biệt
 
 V-VoiceRide tách rõ hai trách nhiệm:
 
@@ -122,7 +132,7 @@ Cách tách này giúp sản phẩm vừa hỗ trợ hội thoại tự nhiên, 
 - Confirmation phải đi qua backend policy.
 - Booking persistence phải do backend thực hiện.
 
-## Success Criteria
+## Tiêu chí thành công
 
 Một demo đạt yêu cầu khi:
 
@@ -139,7 +149,7 @@ Một demo đạt yêu cầu khi:
 - Admin xem được user, booking và audit log.
 - Admin đổi được booking status từ `confirmed` sang `cancelled` hoặc `completed`.
 
-## Key Risks
+## Rủi ro chính
 
 - STT tiếng Việt giảm chất lượng trong môi trường ồn.
 - LLM action selection phụ thuộc prompt/schema và cần test regression.
@@ -147,6 +157,6 @@ Một demo đạt yêu cầu khi:
 - TTS backend phụ thuộc provider/model được cấu hình.
 - UI JavaScript thuần cần giữ kỷ luật để tránh logic client-side phình ra ngoài vai trò hiển thị.
 
-## Positioning
+## Định vị
 
-> V-VoiceRide là một FastAPI web app mô phỏng đặt xe bằng voice/text tiếng Việt, tập trung vào confirmation safety, backend-owned conversation state, Vietmap geocoding, server-side STT/TTS và admin dashboard vận hành demo.
+> V-VoiceRide là một ứng dụng web FastAPI mô phỏng đặt xe bằng voice/text tiếng Việt, tập trung vào confirmation safety, backend-owned conversation state, Vietmap geocoding, server-side STT/TTS và admin dashboard vận hành demo.

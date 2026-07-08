@@ -1,8 +1,8 @@
-# PRD: V-VoiceRide Current MVP
+# PRD: MVP hiện tại của V-VoiceRide
 
-## 1. Vision
+## 1. Tầm nhìn
 
-V-VoiceRide Current MVP là một web app FastAPI giúp user đã đăng nhập tạo booking giả lập bằng tiếng Việt qua voice hoặc text. Sản phẩm tập trung vào safety loop trước khi tạo booking:
+MVP hiện tại của V-VoiceRide là một ứng dụng web FastAPI giúp user đã đăng nhập tạo booking giả lập bằng tiếng Việt qua voice hoặc text. Sản phẩm tập trung vào safety loop trước khi tạo booking:
 
 - Hệ thống nghe hoặc nhận text input.
 - Backend dùng STT nếu input là voice.
@@ -19,7 +19,7 @@ Nguyên tắc lõi:
 
 > LLM hỗ trợ hiểu hội thoại, nhưng backend state machine mới quyết định có được cập nhật state hoặc tạo booking hay không.
 
-## 2. Personas
+## 2. Nhóm người dùng
 
 ### 2.1 User
 
@@ -47,7 +47,7 @@ Nhu cầu:
 - Đổi booking status sang `cancelled` hoặc `completed`.
 - Xem audit log cho hành động quản trị.
 
-## 3. Current Scope
+## 3. Phạm vi hiện tại
 
 - FastAPI app phục vụ API và web pages.
 - Frontend HTML/CSS/JavaScript thuần.
@@ -79,7 +79,15 @@ Nhu cầu:
 - JSON structured logging.
 - Rate limiting cho auth flows.
 
-## 4. Glossary
+Ngoài scope implementation hiện tại:
+
+- Driver dashboard hoặc driver role.
+- Guest trip tracking không cần đăng nhập.
+- Map panel realtime trong UI.
+- Reset/seed demo data từ admin dashboard.
+- Supabase Auth/REST/frontend SDK; app dùng SQLAlchemy trực tiếp qua `DATABASE_URL`.
+
+## 4. Thuật ngữ
 
 - **User**: tài khoản role `user`, có thể dùng app đặt xe.
 - **Admin**: tài khoản role `admin`, có thể dùng dashboard quản trị.
@@ -95,21 +103,21 @@ Nhu cầu:
 - **Stale Confirmation**: confirmation không còn hợp lệ vì draft đã thay đổi sau readback.
 - **Mock Booking**: booking giả lập được tạo trong context sau confirmation hợp lệ.
 - **Booking**: bản ghi persisted trong bảng `bookings`.
-- **Booking Status**: status quản trị hiện tại của booking: `confirmed`, `cancelled`, `completed`.
+- **Booking Status**: trạng thái quản trị hiện tại của booking: `confirmed`, `cancelled`, `completed`.
 - **STT**: speech-to-text backend provider.
 - **TTS**: text-to-speech backend provider.
 - **CSRF**: token chống cross-site request forgery cho mutation.
 - **RBAC**: kiểm soát truy cập theo role.
 
-## 5. User Journeys
+## 5. Hành trình user
 
 ### UJ-1: User Đăng Ký Và Đăng Nhập
 
-Entry:
+Điều kiện đầu vào:
 
 - User chưa có tài khoản.
 
-Flow:
+Luồng:
 
 1. User mở `/`.
 2. User đăng ký bằng email, display name và password.
@@ -121,7 +129,7 @@ Flow:
 8. Hệ thống tạo auth session, set session cookie và CSRF token.
 9. User được đưa vào `/app`.
 
-Acceptance:
+Tiêu chí chấp nhận:
 
 - Không đăng nhập được nếu email chưa verified.
 - Không đăng nhập được nếu account disabled.
@@ -129,12 +137,12 @@ Acceptance:
 
 ### UJ-2: User Đặt Booking Bằng Text
 
-Entry:
+Điều kiện đầu vào:
 
 - User đã đăng nhập role `user`.
 - User đang ở `/app`.
 
-Flow:
+Luồng:
 
 1. User bấm "Nhập".
 2. User gửi yêu cầu, ví dụ "Đặt xe từ Mỹ Đình đến Bạch Mai bằng xe máy".
@@ -146,7 +154,7 @@ Flow:
 8. Backend tạo `MockBooking` và persist `Booking`.
 9. UI hiển thị booking id và status `confirmed`.
 
-Acceptance:
+Tiêu chí chấp nhận:
 
 - Client không gửi context để backend tin tưởng.
 - Booking không tồn tại trước confirmation.
@@ -154,12 +162,12 @@ Acceptance:
 
 ### UJ-3: User Đặt Booking Bằng Voice
 
-Entry:
+Điều kiện đầu vào:
 
 - User đã đăng nhập.
 - Browser hỗ trợ microphone và `MediaRecorder`.
 
-Flow:
+Luồng:
 
 1. User bấm "Ghi âm".
 2. Browser xin quyền microphone.
@@ -171,7 +179,7 @@ Flow:
 8. UI hiển thị user transcript và assistant response.
 9. UI phát audio hoặc cho user bấm nghe lại.
 
-Acceptance:
+Tiêu chí chấp nhận:
 
 - Nếu STT disabled, API trả 503.
 - Nếu STT provider lỗi, user thấy lỗi recoverable.
@@ -180,12 +188,12 @@ Acceptance:
 
 ### UJ-4: User Chọn Location Candidate
 
-Entry:
+Điều kiện đầu vào:
 
 - User nhập location mơ hồ.
 - Vietmap trả nhiều candidate.
 
-Flow:
+Luồng:
 
 1. Backend gọi Vietmap.
 2. Workflow lấy tối đa 5 candidates.
@@ -196,7 +204,7 @@ Flow:
 7. Nếu còn deferred location, backend resolve tiếp.
 8. Nếu đủ slot, assistant readback summary.
 
-Acceptance:
+Tiêu chí chấp nhận:
 
 - Backend không tự chọn candidate khi có nhiều candidate.
 - Candidate selection chỉ hợp lệ khi đang có `pending_location`.
@@ -204,11 +212,11 @@ Acceptance:
 
 ### UJ-5: User Sửa Draft Sau Readback
 
-Entry:
+Điều kiện đầu vào:
 
 - Conversation đang ở `awaiting_confirmation`.
 
-Flow:
+Luồng:
 
 1. Assistant đã đọc lại summary.
 2. User nói hoặc nhập yêu cầu sửa, ví dụ "đổi điểm đến sang Hồ Gươm".
@@ -219,7 +227,7 @@ Flow:
 7. User xác nhận summary mới.
 8. Booking được tạo.
 
-Acceptance:
+Tiêu chí chấp nhận:
 
 - Confirmation cũ không tạo được booking sau khi draft thay đổi.
 - Booking chỉ dùng slot mới nhất.
@@ -227,11 +235,11 @@ Acceptance:
 
 ### UJ-6: Admin Quản Trị Demo
 
-Entry:
+Điều kiện đầu vào:
 
 - Admin đã đăng nhập role `admin`.
 
-Flow:
+Luồng:
 
 1. Admin mở `/admin`.
 2. Dashboard gọi `/admin/users`, `/admin/bookings`, `/admin/audit-logs`.
@@ -241,22 +249,22 @@ Flow:
 6. Admin đổi booking `confirmed` sang `cancelled` hoặc `completed`.
 7. Hệ thống ghi audit log.
 
-Acceptance:
+Tiêu chí chấp nhận:
 
 - User thường không gọi được admin API.
 - Admin không thể disable admin khác qua dashboard hiện tại.
 - Chỉ booking `confirmed` mới đổi status được.
 - Admin status update tạo audit log.
 
-## 6. Functional Requirements
+## 6. Yêu cầu chức năng
 
-### 6.1 Authentication
+### 6.1 Xác thực
 
-#### FR-1: Register User
+#### FR-1: Đăng ký user
 
 Hệ thống cho phép tạo tài khoản role `user`.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Email phải hợp lệ.
 - Display name bắt buộc, tối đa 120 ký tự.
@@ -265,22 +273,22 @@ Consequences:
 - Email trùng bị reject.
 - User mới chưa đăng nhập được cho đến khi verified.
 
-#### FR-2: Email Verification
+#### FR-2: Xác minh email
 
 Hệ thống gửi verification email và xác minh qua token.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Token được hash trong DB.
 - Token hết hạn bị reject.
 - Token đã dùng không dùng lại được.
 - Verification thành công set `email_verified_at`.
 
-#### FR-3: Login
+#### FR-3: Đăng nhập
 
 Hệ thống cho phép login bằng email/password.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Sai email/password trả 401.
 - Email chưa verified trả 403.
@@ -288,102 +296,102 @@ Consequences:
 - Login thành công tạo session và CSRF token.
 - Session token lưu ở cookie `HttpOnly`.
 
-#### FR-4: Logout
+#### FR-4: Đăng xuất
 
 User/admin có thể logout.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Logout yêu cầu CSRF.
 - Session bị set `revoked_at`.
 - Session cookie và CSRF cookie được clear.
 
-#### FR-5: Current User
+#### FR-5: User hiện tại
 
 Client có thể gọi `/auth/me` để biết user hiện tại.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Không có session hoặc session invalid trả lỗi auth.
 - Response không chứa password hash/token.
 
-### 6.2 Authorization
+### 6.2 Phân quyền
 
-#### FR-6: User Route Guard
+#### FR-6: Guard route user
 
 Role `user` truy cập `/app`.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Chưa login bị redirect `/`.
 - Admin truy cập `/app` bị redirect `/admin`.
 
-#### FR-7: Admin Route Guard
+#### FR-7: Guard route admin
 
 Role `admin` truy cập `/admin`.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Chưa login bị redirect `/`.
 - User thường truy cập `/admin` bị redirect `/app`.
 
-#### FR-8: API RBAC
+#### FR-8: RBAC cho API
 
 API phải enforce role ở backend, không chỉ ẩn UI.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Conversation API yêu cầu role `user`.
 - Speech API yêu cầu role `user`.
 - Admin API yêu cầu role `admin`.
 - Mutation yêu cầu CSRF.
 
-### 6.3 Conversation And Booking
+### 6.3 Conversation và booking
 
-#### FR-9: Create New Conversation
+#### FR-9: Tạo conversation mới
 
 Client có thể tạo conversation mới bằng UUID phía browser.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Backend tạo `conversation_sessions` row khi save reply đầu tiên.
 - Unique theo `(user_id, client_session_id)`.
 - Conversation của user này không lẫn với user khác.
 
-#### FR-10: List Conversation History
+#### FR-10: Liệt kê lịch sử conversation
 
 User có thể xem lại conversation sessions của chính mình.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - API trả session id, title, created/updated time, context và messages.
 - Query filter theo current user id.
 - User không xem được conversation của user khác.
 
-#### FR-11: Text Turn
+#### FR-11: Text turn
 
 User gửi text turn qua `/conversation/chat`.
 
-Consequences:
+Yêu cầu chi tiết:
 
-- Request chỉ nhận `session_id` và `message`.
+- Payload chỉ nhận `session_id` và `message`.
 - Extra fields bị forbid.
 - Message tối đa 4000 ký tự.
 - Backend load context từ DB.
 - Response trả `ConversationReply`.
 
-#### FR-12: Voice Turn
+#### FR-12: Voice turn
 
 User gửi voice turn qua `/conversation/voice`.
 
-Consequences:
+Yêu cầu chi tiết:
 
-- Request nhận `session_id`, `audio_base64` hoặc `audio_path`, `mime_type`, `language`.
+- Payload nhận `session_id`, `audio_base64` hoặc `audio_path`, `mime_type`, `language`.
 - STT disabled trả 503.
 - STT transcript đi vào cùng dialogue flow với text.
 - Response trả transcript và conversation reply.
 
-#### FR-13: Required Slots
+#### FR-13: Required slots
 
 Booking chỉ sẵn sàng confirmation khi đủ:
 
@@ -391,59 +399,59 @@ Booking chỉ sẵn sàng confirmation khi đủ:
 - destination
 - vehicle_type
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Thiếu slot nào, assistant hỏi slot đó.
 - Booking không được tạo khi còn missing field.
 
-#### FR-14: Location Resolution
+#### FR-14: Resolve location
 
 Nếu có location resolver, pickup/destination text được resolve qua provider.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Không có candidate: assistant yêu cầu user cung cấp lại địa chỉ.
 - Một candidate: workflow có thể dùng candidate đó.
 - Nhiều candidate: workflow chuyển sang `clarifying_location`.
 - Implementation hiện lấy tối đa 5 candidates.
 
-#### FR-15: Candidate Selection
+#### FR-15: Chọn candidate
 
 User có thể chọn location candidate đang pending.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Chỉ được chọn khi `pending_location` tồn tại.
 - Candidate number phải nằm trong range.
 - Candidate đã chọn được convert thành `BookingLocation`.
 - Draft revision tăng.
 
-#### FR-16: Readback Before Confirmation
+#### FR-16: Readback trước confirmation
 
 Khi đủ required slots, assistant phải đọc/hiển thị summary trước confirmation.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - State chuyển sang `awaiting_confirmation`.
 - `confirmation_revision` được set bằng `draft_revision`.
 - Response set `ready_for_confirmation=True`.
 
-#### FR-17: Explicit Confirmation Boundary
+#### FR-17: Ranh giới confirmation rõ ràng
 
 Booking chỉ được tạo khi action `confirm_booking` hợp lệ.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Action phải được policy cho phép trong state hiện tại.
 - `confirmation_revision` phải bằng `draft_revision`.
 - Missing field làm confirm fail.
 - Stale confirmation làm confirm fail.
 
-#### FR-18: Persist Booking
+#### FR-18: Lưu booking
 
 Sau confirm hợp lệ, booking được persist.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Booking id dạng `BK-XXXXXXXX`.
 - Booking thuộc current user.
@@ -451,7 +459,7 @@ Consequences:
 - Status ban đầu là `confirmed`.
 - Persist không tạo duplicate nếu booking id đã có cho cùng user.
 
-#### FR-19: Booking Status
+#### FR-19: Booking status
 
 Booking status hiện tại gồm:
 
@@ -459,342 +467,343 @@ Booking status hiện tại gồm:
 - `cancelled`
 - `completed`
 
-Consequences:
+Yêu cầu chi tiết:
 
 - User app chỉ hiển thị status từ booking hiện tại.
 - Admin có thể đổi status từ `confirmed` sang `cancelled` hoặc `completed`.
 
 ### 6.4 Speech
 
-#### FR-20: STT Provider
+#### FR-20: Provider STT
 
 Backend hỗ trợ STT provider có cấu hình.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - `STT_PROVIDER=zipformer` dùng local Zipformer.
 - `STT_PROVIDER=openai` dùng OpenAI STT.
 - `STT_PROVIDER=mock` dùng mock.
 - `STT_ENABLED=false` disable STT endpoints.
 
-#### FR-21: TTS Provider
+#### FR-21: Provider TTS
 
 Backend hỗ trợ TTS provider có cấu hình.
 
-Consequences:
+Yêu cầu chi tiết:
 
-- `TTS_PROVIDER=openai`, `piper`, `fpt_ai` hoặc `mock`.
+- `TTS_PROVIDER=openai`, `piper` hoặc `mock` dùng được trong code hiện tại.
+- `TTS_PROVIDER=fpt_ai` đã có factory/class nhưng hiện raise `NotImplementedError`.
 - `TTS_ENABLED=false` bỏ qua synthesize.
 - Conversation reply có thể có `tts_audio`.
 - Frontend phát audio hoặc cho user bấm nghe lại.
 
 ### 6.5 Admin
 
-#### FR-22: List Users
+#### FR-22: Liệt kê users
 
 Admin xem danh sách user.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Chỉ admin gọi được.
 - Response gồm email, display name, role, verified, disabled, created.
 - Không trả password hash hoặc tokens.
 
-#### FR-23: Disable/Enable User
+#### FR-23: Khóa/mở khóa user
 
 Admin khóa/mở khóa role `user`.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Không disable admin qua dashboard hiện tại.
 - Disable user revoke active sessions.
 - Action ghi audit log nếu state thay đổi.
 
-#### FR-24: List Bookings
+#### FR-24: Liệt kê bookings
 
 Admin xem booking list.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Response gồm booking id, owner, pickup, destination, vehicle type, status, timestamps.
 
-#### FR-25: Update Booking Status
+#### FR-25: Cập nhật booking status
 
 Admin đổi booking status.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Chỉ nhận `cancelled` hoặc `completed`.
 - Chỉ booking đang `confirmed` mới đổi được.
 - Action ghi audit log.
 
-#### FR-26: List Audit Logs
+#### FR-26: Liệt kê audit logs
 
 Admin xem 100 audit logs gần nhất.
 
-Consequences:
+Yêu cầu chi tiết:
 
 - Response gồm time, actor, action, entity.
 
-## 7. Non-functional Requirements
+## 7. Yêu cầu phi chức năng
 
-### NFR-1: Security
+### NFR-1: Bảo mật
 
 - Password không lưu plain text.
 - Session token và CSRF token lưu hash trong DB.
 - Auth cookie nên bật secure ở production.
-- Provider secrets không xuất hiện trong frontend.
+- Secrets của provider không xuất hiện trong frontend.
 - Admin bootstrap không được dùng password yếu dưới 8 ký tự.
 
-### NFR-2: Privacy
+### NFR-2: Quyền riêng tư
 
 - Admin dashboard không hiển thị password hash, session token, CSRF token hoặc raw audio.
 - Logs redact `assistant_message`, `transcript`, `tts_text`, `user_message` trừ khi `EVAL_LOGGING=true`.
 - Raw audio không được persist như domain record trong implementation hiện tại.
 
-### NFR-3: Reliability
+### NFR-3: Độ tin cậy
 
 - STT/TTS/geocoding lỗi phải trả lỗi rõ, không giả vờ booking thành công.
 - Booking không được persist nếu DB transaction fail.
 - Conversation save rollback khi có exception.
 
-### NFR-4: Accessibility
+### NFR-4: Khả năng tiếp cận
 
 - UI phải có text fallback.
 - Status quan trọng nên dùng `aria-live`.
 - Button ghi âm phải có trạng thái rõ.
-- Summary booking phải hiển thị bằng text, không chỉ audio.
+- Tóm tắt booking phải hiển thị bằng text, không chỉ audio.
 
-### NFR-5: Performance
+### NFR-5: Hiệu năng
 
 - Happy path text nên phản hồi trong thời gian phù hợp cho demo.
 - Voice path phụ thuộc STT/TTS provider.
 - Vietmap timeout cấu hình bằng `VIETMAP_TIMEOUT_SECONDS`.
 
-### NFR-6: Deployability
+### NFR-6: Khả năng triển khai
 
 - App chạy được bằng Uvicorn local.
 - App chạy được trong Docker trên port `7860`.
 - Migration phải chạy bằng Alembic trước khi deploy app mới.
 
-## 8. Acceptance Criteria
+## 8. Tiêu chí chấp nhận
 
-### AC-1: Auth Happy Path
+### AC-1: Luồng auth thành công
 
-Given user chưa có account
-When user register, verify email, login
-Then user được redirect vào `/app`.
+Với user chưa có account,
+khi user register, verify email và login,
+thì user được redirect vào `/app`.
 
-### AC-2: Unverified Login Blocked
+### AC-2: Chặn login khi chưa verify
 
-Given user đã register nhưng chưa verify email
-When user login
-Then API trả 403 và không tạo session.
+Với user đã register nhưng chưa verify email,
+khi user login,
+thì API trả 403 và không tạo session.
 
-### AC-3: User Cannot Access Admin
+### AC-3: User không truy cập được admin
 
-Given user role `user` đã login
-When user mở `/admin` hoặc gọi `/admin/users`
-Then user không truy cập được admin data.
+Với user role `user` đã login,
+khi user mở `/admin` hoặc gọi `/admin/users`,
+thì user không truy cập được admin data.
 
-### AC-4: Admin Cannot Use User App
+### AC-4: Admin không dùng user app
 
-Given admin đã login
-When admin mở `/app`
-Then admin bị redirect về `/admin`.
+Với admin đã login,
+khi admin mở `/app`,
+thì admin bị redirect về `/admin`.
 
-### AC-5: Text Booking Requires Slots
+### AC-5: Text booking yêu cầu đủ slot
 
-Given user gửi request thiếu pickup hoặc destination hoặc vehicle type
-When backend xử lý turn
-Then response hỏi lại missing field và không tạo booking.
+Với user gửi request thiếu pickup hoặc destination hoặc vehicle type,
+khi backend xử lý turn,
+thì response hỏi lại missing field và không tạo booking.
 
-### AC-6: Readback Before Booking
+### AC-6: Readback trước khi tạo booking
 
-Given conversation đã đủ pickup, destination, vehicle type
-When backend xử lý turn
-Then state là `awaiting_confirmation`, `ready_for_confirmation=True`, và chưa persist booking.
+Với conversation đã đủ pickup, destination và vehicle type,
+khi backend xử lý turn,
+thì state là `awaiting_confirmation`, `ready_for_confirmation=True`, và chưa lưu booking.
 
-### AC-7: Confirm Creates Booking
+### AC-7: Confirm tạo booking
 
-Given conversation đang `awaiting_confirmation` với revision hợp lệ
-When user xác nhận và LLM chọn `confirm_booking`
-Then context chuyển `booking_confirmed`, booking persisted với status `confirmed`.
+Với conversation đang `awaiting_confirmation` với revision hợp lệ,
+khi user xác nhận và LLM chọn `confirm_booking`,
+thì context chuyển `booking_confirmed`, booking được lưu với status `confirmed`.
 
-### AC-8: Stale Confirmation Blocked
+### AC-8: Chặn stale confirmation
 
-Given assistant đã readback draft revision N
-When user sửa slot làm draft revision thành N+1
-And user dùng confirmation cũ
-Then booking không được tạo từ confirmation cũ.
+Với assistant đã readback draft revision N,
+khi user sửa slot làm draft revision thành N+1
+và user dùng confirmation cũ,
+thì booking không được tạo từ confirmation cũ.
 
-### AC-9: Location Candidate Selection
+### AC-9: Chọn location candidate
 
-Given Vietmap trả nhiều candidates
-When user chọn candidate hợp lệ
-Then slot tương ứng được lưu bằng selected candidate và conversation tiếp tục.
+Với Vietmap trả nhiều candidates,
+khi user chọn candidate hợp lệ,
+thì slot tương ứng được lưu bằng selected candidate và conversation tiếp tục.
 
-### AC-10: Invalid Candidate Rejected
+### AC-10: Từ chối candidate không hợp lệ
 
-Given pending location có 3 candidates
-When user chọn candidate số 9
-Then assistant yêu cầu chọn lại và không cập nhật slot.
+Với pending location có 3 candidates,
+khi user chọn candidate số 9,
+thì assistant yêu cầu chọn lại và không cập nhật slot.
 
-### AC-11: Voice Path Uses Same State
+### AC-11: Voice path dùng cùng state
 
-Given user gửi audio hợp lệ
-When STT tạo transcript
-Then transcript được xử lý như text turn và saved vào conversation turns.
+Với user gửi audio hợp lệ,
+khi STT tạo transcript,
+thì transcript được xử lý như text turn và được lưu vào conversation turns.
 
-### AC-12: Admin User Disable
+### AC-12: Admin khóa user
 
-Given admin disable một user thường
-When user đó đang có active session
-Then session bị revoke và user không tiếp tục dùng app được.
+Với admin disable một user thường,
+khi user đó đang có active session,
+thì session bị revoke và user không tiếp tục dùng app được.
 
-### AC-13: Admin Booking Status Update
+### AC-13: Admin cập nhật booking status
 
-Given booking status `confirmed`
-When admin đổi status sang `completed`
-Then booking updated và audit log được tạo.
+Với booking status `confirmed`,
+khi admin đổi status sang `completed`,
+thì booking được cập nhật và audit log được tạo.
 
-### AC-14: Non-confirmed Booking Cannot Change Again
+### AC-14: Booking không còn confirmed không được đổi tiếp
 
-Given booking status đã là `completed` hoặc `cancelled`
-When admin cố đổi status
-Then API trả 409.
+Với booking status đã là `completed` hoặc `cancelled`,
+khi admin cố đổi status,
+thì API trả 409.
 
-## 9. Success Metrics Cho Current MVP
+## 9. Chỉ số thành công cho MVP hiện tại
 
-### Primary
+### Chính
 
-- **SM-1: Auth Completion** - user mới có thể register, verify và login thành công trong demo.
-- **SM-2: Booking Safety** - 0 booking được tạo khi thiếu required slot.
-- **SM-3: Confirmation Safety** - 0 booking được tạo từ stale confirmation trong test scenarios.
-- **SM-4: Booking Completion** - ít nhất 80% scenario text/voice hợp lệ tạo được booking `confirmed`.
-- **SM-5: Admin Visibility** - admin xem được booking tạo bởi user và đổi được status.
+- **SM-1: Hoàn tất auth** - user mới có thể register, verify và login thành công trong demo.
+- **SM-2: An toàn booking** - 0 booking được tạo khi thiếu required slot.
+- **SM-3: An toàn confirmation** - 0 booking được tạo từ stale confirmation trong test scenarios.
+- **SM-4: Hoàn tất booking** - ít nhất 80% scenario text/voice hợp lệ tạo được booking `confirmed`.
+- **SM-5: Admin quan sát được dữ liệu** - admin xem được booking tạo bởi user và đổi được status.
 
-### Secondary
+### Phụ
 
-- **SM-6: Voice Usability** - voice path tạo transcript đủ dùng trong demo environment.
-- **SM-7: Correction Success** - ít nhất 70% scenario sửa pickup/destination/vehicle trước confirmation cập nhật đúng slot.
-- **SM-8: Geocoding Handling** - ambiguous location không bị tự chọn khi có nhiều candidates.
-- **SM-9: Fallback** - text path vẫn hoàn thành flow khi voice/STT không dùng được.
+- **SM-6: Voice usability** - voice path tạo transcript đủ dùng trong demo environment.
+- **SM-7: Sửa thông tin thành công** - ít nhất 70% scenario sửa pickup/destination/vehicle trước confirmation cập nhật đúng slot.
+- **SM-8: Xử lý geocoding** - ambiguous location không bị tự chọn khi có nhiều candidates.
+- **SM-9: Dự phòng** - text path vẫn hoàn thành flow khi voice/STT không dùng được.
 
-### Counter-metrics
+### Chỉ số cần tránh
 
 - Không tăng completion rate bằng cách tự confirm booking.
 - Không bỏ qua readback để giảm thời gian booking.
 - Không coi client context là nguồn sự thật.
 
-## 10. Test Scenario Baseline
+## 10. Baseline kịch bản kiểm thử
 
 ### S01_REGISTER_VERIFY_LOGIN
 
-Input:
+Đầu vào:
 
 - Register user mới.
 - Verify email.
 - Login.
 
-Expected:
+Kỳ vọng:
 
 - User vào `/app`.
 
 ### S02_UNVERIFIED_LOGIN
 
-Input:
+Đầu vào:
 
 - Register user mới.
 - Login trước khi verify.
 
-Expected:
+Kỳ vọng:
 
 - Login bị reject.
 
 ### S03_TEXT_HAPPY_PATH
 
-Input:
+Đầu vào:
 
 - "Đặt xe từ Mỹ Đình đến Bạch Mai bằng xe máy"
 - confirmation hợp lệ.
 
-Expected:
+Kỳ vọng:
 
 - Booking status `confirmed`.
 
 ### S04_MISSING_PICKUP
 
-Input:
+Đầu vào:
 
 - "Cho tôi đi Bạch Mai bằng xe máy"
 
-Expected:
+Kỳ vọng:
 
 - Assistant hỏi điểm đón.
 - Không tạo booking.
 
 ### S05_MISSING_DESTINATION
 
-Input:
+Đầu vào:
 
 - "Đón tôi ở Mỹ Đình bằng xe máy"
 
-Expected:
+Kỳ vọng:
 
 - Assistant hỏi điểm đến.
 - Không tạo booking.
 
 ### S06_MISSING_VEHICLE_TYPE
 
-Input:
+Đầu vào:
 
 - "Đặt xe từ Mỹ Đình đến Bạch Mai"
 
-Expected:
+Kỳ vọng:
 
 - Assistant hỏi loại xe nếu chưa infer được.
 - Không tạo booking trước khi đủ slot.
 
 ### S07_AMBIGUOUS_LOCATION
 
-Input:
+Đầu vào:
 
 - "Đưa tôi đến Vincom"
 
-Expected:
+Kỳ vọng:
 
 - Nếu Vietmap trả nhiều candidates, state `clarifying_location`.
 - Không tự chọn candidate.
 
 ### S08_SELECT_LOCATION
 
-Input:
+Đầu vào:
 
 - Sau S07, user chọn "số 1".
 
-Expected:
+Kỳ vọng:
 
 - Candidate 1 được lưu vào slot pending.
 
 ### S09_INVALID_LOCATION_CHOICE
 
-Input:
+Đầu vào:
 
 - Sau S07 có ít hơn 9 candidates, user chọn "số 9".
 
-Expected:
+Kỳ vọng:
 
 - Assistant yêu cầu chọn lại.
 - Slot chưa đổi.
 
 ### S10_CORRECT_DESTINATION
 
-Input:
+Đầu vào:
 
 - Sau readback, user nói "đổi điểm đến sang Hồ Gươm".
 
-Expected:
+Kỳ vọng:
 
 - Destination thay đổi.
 - Draft revision tăng.
@@ -802,90 +811,90 @@ Expected:
 
 ### S11_STALE_CONFIRMATION
 
-Input:
+Đầu vào:
 
 - Readback draft A.
 - User sửa destination thành draft B.
 - Confirm bằng context/revision cũ.
 
-Expected:
+Kỳ vọng:
 
 - Không tạo booking từ draft A.
 
 ### S12_CONFIRM_AFTER_CORRECTION
 
-Input:
+Đầu vào:
 
 - Sau S10, user xác nhận summary mới.
 
-Expected:
+Kỳ vọng:
 
 - Booking dùng destination mới.
 
 ### S13_VOICE_HAPPY_PATH
 
-Input:
+Đầu vào:
 
 - Audio tiếng Việt rõ, nội dung đủ pickup/destination/vehicle.
 
-Expected:
+Kỳ vọng:
 
 - STT transcript được tạo.
 - Conversation flow tiến tới readback/confirmation.
 
 ### S14_STT_DISABLED
 
-Config:
+Cấu hình:
 
 - `STT_ENABLED=false`
 
-Input:
+Đầu vào:
 
 - POST `/conversation/voice`.
 
-Expected:
+Kỳ vọng:
 
 - API trả 503.
 
 ### S15_ADMIN_LIST_BOOKINGS
 
-Input:
+Đầu vào:
 
 - Admin mở dashboard sau khi user tạo booking.
 
-Expected:
+Kỳ vọng:
 
 - Booking xuất hiện trong bảng admin.
 
 ### S16_ADMIN_COMPLETE_BOOKING
 
-Input:
+Đầu vào:
 
 - Admin đổi booking `confirmed` sang `completed`.
 
-Expected:
+Kỳ vọng:
 
-- Status updated.
+- Status được cập nhật.
 - Audit log có action.
 
 ### S17_ADMIN_CANCEL_BOOKING
 
-Input:
+Đầu vào:
 
 - Admin đổi booking `confirmed` sang `cancelled`.
 
-Expected:
+Kỳ vọng:
 
-- Status updated.
+- Status được cập nhật.
 - Audit log có action.
 
 ### S18_DISABLE_USER
 
-Input:
+Đầu vào:
 
 - Admin disable user thường.
 
-Expected:
+Kỳ vọng:
 
 - User disabled.
 - Active sessions revoked.
@@ -893,26 +902,26 @@ Expected:
 
 ### S19_USER_HISTORY
 
-Input:
+Đầu vào:
 
 - User tạo nhiều conversation.
 - User mở conversation selector.
 
-Expected:
+Kỳ vọng:
 
 - Chỉ thấy conversation của chính user.
 
 ### S20_CSRF_REQUIRED
 
-Input:
+Đầu vào:
 
 - Mutation không có `X-CSRF-Token`.
 
-Expected:
+Kỳ vọng:
 
-- Request bị reject.
+- Yêu cầu bị reject.
 
-## 11. Implementation References
+## 11. Tham chiếu implementation
 
 - App entrypoint: `src/app.py`
 - Auth routes: `src/auth/routes.py`
@@ -933,8 +942,8 @@ Expected:
 - User frontend: `src/web/app.html`, `src/web/static/app.js`
 - Admin frontend: `src/web/admin.html`, `src/web/static/admin.js`
 
-## 12. Final Product Statement
+## 12. Tuyên bố sản phẩm
 
-V-VoiceRide Current MVP là:
+MVP hiện tại của V-VoiceRide là:
 
-> Một FastAPI web app mô phỏng đặt xe bằng voice/text tiếng Việt, có auth/RBAC user-admin, conversation state persisted server-side, STT/TTS backend, LLM action selection, Vietmap geocoding, booking confirmation guardrail và admin dashboard cơ bản.
+> Một ứng dụng web FastAPI mô phỏng đặt xe bằng voice/text tiếng Việt, có auth/RBAC user-admin, conversation state được lưu ở backend, STT/TTS backend, LLM action selection, Vietmap geocoding, booking confirmation guardrail và admin dashboard cơ bản.
